@@ -19,6 +19,13 @@ import (
 
 const WP_PATH = "wp.jpg"
 
+type Win struct {
+	div  *aqua.UiElem
+
+	tex  *wgpu.Texture
+	view *wgpu.TextureView
+}
+
 func main() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -138,44 +145,180 @@ func main() {
 		Data: rgba.Pix,
 	})
 
+	root.AddText("text.title", "Hello WM!")
+
+	win_container := root.AddDiv("")
+	win_container.SetAttr("abs", true)
+	win_container.SetAttr("min_w", aqua.UiDim{}.Full())
+	win_container.SetAttr("min_h", aqua.UiDim{}.Full())
+
+	cursor := root.AddDiv("")
+
+	cursor.SetAttr("abs", true)
+	cursor.SetAttr("abs.anchor_x", float32(0))
+	cursor.SetAttr("abs.anchor_y", float32(0))
+
+	cursor.SetAttr("min_w", aqua.UiDim{}.Pixels(10))
+	cursor.SetAttr("min_h", aqua.UiDim{}.Pixels(10))
+
+	cursor.SetAttr("bg.r", float32(1.0))
+	cursor.SetAttr("bg.g", float32(0.0))
+	cursor.SetAttr("bg.b", float32(1.0))
+	cursor.SetAttr("bg.a", float32(1.0))
+
 	// Set up WebGPU backend for UI.
 
-	// TODO
+	format := wgpu.TextureFormatBGRA8Unorm
+	dev.UiInit(ui, format)
 
 	// Start WM loop.
 
-	wm.RegisterRedrawCb(func(raw_image unsafe.Pointer) {
-		tex := dev.RenderTextureFromVkImage(raw_image, wgpu.TextureFormatRGBA8Snorm, 1280, 720)
-		queue := dev.GetQueue()
-		cmd_enc, err := dev.CreateCommandEncoder(&wgpu.CommandEncoderDescriptor{})
+	wins := make(map[aqua.WmWin]Win)
+
+	wm.RegisterNewWinCb(func(win aqua.WmWin, app_id string) {
+		println("New window:", app_id)
+
+		wins[win] = Win{
+			div: win_container.AddDiv(""),
+		}
+
+		// TODO When we get a new window:
+		// - We should add it to some list that we have.
+		// - We should have a different callback probably for (sub)surfaces of that window (or a way to loop through this?).
+		// - And also a resize (sub)surface callback for giving the VkImage we can turn into a WebGPU texture.
+		// - Then we gotta create a div for the window itself. This will contain the base surface I guess.
+		// - And then that div contains all of the subsurfaces (below, I guess we just don't do above).
+	})
+
+	wm.RegisterDestroyWinCb(func(internal_win aqua.WmWin) {
+		win := wins[internal_win]
+		win.div.Rem()
+
+		if win.view != nil {
+			win.view.Release()
+		}
+		if win.tex != nil {
+			win.tex.Release()
+		}
+
+		delete(wins, internal_win)
+	})
+
+	wm.RegisterRedrawWinCb(func(internal_win aqua.WmWin, x_res, y_res uint32, raw_image unsafe.Pointer) {
+		win := wins[internal_win]
+
+		// if win.view != nil {
+		// 	win.view.Release()
+		// }
+		// if win.tex != nil {
+		// 	win.tex.Release()
+		// 	// return;
+		// }
+
+		tex := dev.TextureFromVkImage(raw_image, wgpu.TextureUsageCopySrc | wgpu.TextureUsageTextureBinding, format, x_res, y_res)
+		win.tex = &tex
+
+		view, err := tex.CreateView(&wgpu.TextureViewDescriptor{
+			Format: format,
+			Dimension: wgpu.TextureViewDimension2D,
+			BaseMipLevel: 0,
+			MipLevelCount: 1,
+			BaseArrayLayer: 0,
+			ArrayLayerCount: 1,
+			Aspect: wgpu.TextureAspectAll,
+		})
 		if err != nil {
 			panic(err)
 		}
+		win.view = view
+
+		win.div.SetAttr("min_w", aqua.UiDim{}.Pixels(x_res))
+		win.div.SetAttr("min_h", aqua.UiDim{}.Pixels(y_res))
+		// win.div.SetAttr("bg.a", float32(1.0))
+		win.div.SetAttr("bg.wgpu_tex_view", view.ToRaw())
+	})
+
+	x := 0.0
+
+	/*
+	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer) {
+		print("IUYDUIDSFJ\n")
+
+		tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst | wgpu.TextureUsageRenderAttachment, format, 1280, 720)
+		defer tex.Release()
+
+		cmd_enc := dev.CommandEncoderFromVk(raw_vk_cmd_pool, raw_vk_cmd_buf)
+		defer cmd_enc.Release()
+
 		view, err := tex.CreateView(nil)
 		if err != nil {
 			panic(err)
 		}
-		pass := cmd_enc.BeginRenderPass(&wgpu.RenderPassDescriptor{
-			Label: "render pass",
-			ColorAttachments: []wgpu.RenderPassColorAttachment{
-				{
-					View:       view,
-					LoadOp:     wgpu.LoadOpClear,
-					StoreOp:    wgpu.StoreOpStore,
-					ClearValue: wgpu.ColorGreen,
-				},
-			},
-		})
-		pass.End()
-		pass.Release()
+		defer view.Release()
+
+		x += 0.01
+		root.SetAttr("rot", float32(x))
+
+		cmd_enc.UiRender(ui, view, 1280, 720)
+	})
+	*/
+
+	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer) {
+		tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst | wgpu.TextureUsageRenderAttachment, format, 1280, 720)
+		defer tex.Release()
+
+		queue := dev.GetQueue()
+
+		// TODO Create WebGPU command encoder for Vulkan command pool and command buffer.
+
+		cmd_enc, err := dev.CreateCommandEncoder(&wgpu.CommandEncoderDescriptor{})
+		if err != nil {
+			panic(err)
+		}
+		defer cmd_enc.Release()
+
+		view, err := tex.CreateView(nil)
+		if err != nil {
+			panic(err)
+		}
+		defer view.Release()
+
+		x += 0.01
+		// root.SetAttr("rot", float32(x))
+
+		cmd_enc.UiRender(ui, view, 1280, 720)
+
 		cmd_buf, err := cmd_enc.Finish(nil)
 		if err != nil {
 			panic(err)
 		}
+		defer cmd_buf.Release()
+
 		queue.Submit(cmd_buf)
-		cmd_enc.Release()
-		view.Release()
-		tex.Release()
+	})
+
+	wm.RegisterMouseMotionCb(func(is_abs bool, dx float64, dy float64, x float64, y float64, _ float64, _ float64) {
+		if !is_abs {
+			return
+		}
+
+		cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(x))
+		cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(y))
+	})
+
+	wm.RegisterMouseButtonCb(func(press bool, button uint32) {
+		if true { // TODO If holding window OR meta modifier is pressed.
+			if !press {
+				// TODO If already moving window, let go of it.
+			} else {
+				// TODO Here, we gotta check if we're clicking on a window.
+				// If we are, we have to be holding it and update its absolute position on mouse motion.
+			}
+
+			return
+		}
+
+		// TODO Pass click event over to the client.
 	})
 
 	wm.Loop()

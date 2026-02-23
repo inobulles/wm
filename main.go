@@ -20,10 +20,13 @@ import (
 const WP_PATH = "wp.jpg"
 
 type Win struct {
-	div  *aqua.UiElem
+	div *aqua.UiElem
 
 	tex  *wgpu.Texture
 	view *wgpu.TextureView
+
+	x, y          int32
+	width, height uint32
 }
 
 func main() {
@@ -173,14 +176,22 @@ func main() {
 
 	// Start WM loop.
 
-	wins := make(map[aqua.WmWin]Win)
+	wins := make(map[aqua.WmWin]*Win)
 
-	wm.RegisterNewWinCb(func(win aqua.WmWin, app_id string) {
+	wm.RegisterNewWinCb(func(internal aqua.WmWin, app_id string) {
 		println("New window:", app_id)
 
-		wins[win] = Win{
+		win := Win{
 			div: win_container.AddDiv(""),
 		}
+
+		win.div.SetAttr("abs", true)
+		win.div.SetAttr("abs.anchor_x", float32(0))
+		win.div.SetAttr("abs.anchor_y", float32(0))
+		win.div.SetAttr("abs.x", aqua.UiDim{}.Zero())
+		win.div.SetAttr("abs.y", aqua.UiDim{}.Zero())
+
+		wins[internal] = &win
 
 		// TODO When we get a new window:
 		// - We should add it to some list that we have.
@@ -215,25 +226,28 @@ func main() {
 		// 	// return;
 		// }
 
-		tex := dev.TextureFromVkImage(raw_image, wgpu.TextureUsageCopySrc | wgpu.TextureUsageTextureBinding, format, x_res, y_res)
+		win.width = x_res
+		win.height = y_res
+
+		tex := dev.TextureFromVkImage(raw_image, wgpu.TextureUsageCopySrc|wgpu.TextureUsageTextureBinding, format, x_res, y_res)
 		win.tex = &tex
 
 		view, err := tex.CreateView(&wgpu.TextureViewDescriptor{
-			Format: format,
-			Dimension: wgpu.TextureViewDimension2D,
-			BaseMipLevel: 0,
-			MipLevelCount: 1,
-			BaseArrayLayer: 0,
+			Format:          format,
+			Dimension:       wgpu.TextureViewDimension2D,
+			BaseMipLevel:    0,
+			MipLevelCount:   1,
+			BaseArrayLayer:  0,
 			ArrayLayerCount: 1,
-			Aspect: wgpu.TextureAspectAll,
+			Aspect:          wgpu.TextureAspectAll,
 		})
 		if err != nil {
 			panic(err)
 		}
 		win.view = view
 
-		win.div.SetAttr("min_w", aqua.UiDim{}.Pixels(x_res))
-		win.div.SetAttr("min_h", aqua.UiDim{}.Pixels(y_res))
+		win.div.SetAttr("min_w", aqua.UiDim{}.Pixels(int32(x_res)))
+		win.div.SetAttr("min_h", aqua.UiDim{}.Pixels(int32(y_res)))
 		// win.div.SetAttr("bg.a", float32(1.0))
 		win.div.SetAttr("bg.wgpu_tex_view", view.ToRaw())
 	})
@@ -241,30 +255,30 @@ func main() {
 	x := 0.0
 
 	/*
-	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer) {
-		print("IUYDUIDSFJ\n")
+		wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer) {
+			print("IUYDUIDSFJ\n")
 
-		tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst | wgpu.TextureUsageRenderAttachment, format, 1280, 720)
-		defer tex.Release()
+			tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst | wgpu.TextureUsageRenderAttachment, format, 1280, 720)
+			defer tex.Release()
 
-		cmd_enc := dev.CommandEncoderFromVk(raw_vk_cmd_pool, raw_vk_cmd_buf)
-		defer cmd_enc.Release()
+			cmd_enc := dev.CommandEncoderFromVk(raw_vk_cmd_pool, raw_vk_cmd_buf)
+			defer cmd_enc.Release()
 
-		view, err := tex.CreateView(nil)
-		if err != nil {
-			panic(err)
-		}
-		defer view.Release()
+			view, err := tex.CreateView(nil)
+			if err != nil {
+				panic(err)
+			}
+			defer view.Release()
 
-		x += 0.01
-		root.SetAttr("rot", float32(x))
+			x += 0.01
+			root.SetAttr("rot", float32(x))
 
-		cmd_enc.UiRender(ui, view, 1280, 720)
-	})
+			cmd_enc.UiRender(ui, view, 1280, 720)
+		})
 	*/
 
 	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer) {
-		tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst | wgpu.TextureUsageRenderAttachment, format, 1280, 720)
+		tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst|wgpu.TextureUsageRenderAttachment, format, 1280, 720)
 		defer tex.Release()
 
 		queue := dev.GetQueue()
@@ -297,6 +311,16 @@ func main() {
 		queue.Submit(cmd_buf)
 	})
 
+	// Mouse-related stuff.
+
+	var mx uint32
+	var my uint32
+
+	var holding_win *Win = nil
+
+	var holding_win_dx int32
+	var holding_win_dy int32
+
 	wm.RegisterMouseMotionCb(func(is_abs bool, dx float64, dy float64, x float64, y float64, _ float64, _ float64) {
 		if !is_abs {
 			return
@@ -304,15 +328,40 @@ func main() {
 
 		cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(x))
 		cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(y))
+
+		mx = uint32(x * 1280)
+		my = uint32(y * 720)
+
+		if holding_win != nil {
+			holding_win.x = int32(mx) - holding_win_dx
+			holding_win.y = int32(my) - holding_win_dy
+
+			holding_win.div.SetAttr("abs.x", aqua.UiDim{}.Pixels(holding_win.x))
+			holding_win.div.SetAttr("abs.y", aqua.UiDim{}.Pixels(holding_win.y))
+		}
 	})
 
 	wm.RegisterMouseButtonCb(func(press bool, button uint32) {
-		if true { // TODO If holding window OR meta modifier is pressed.
+		if holding_win != nil || true { // TODO If holding window OR meta modifier is pressed.
 			if !press {
-				// TODO If already moving window, let go of it.
+				// If already moving window, let go of it.
+
+				holding_win = nil
 			} else {
-				// TODO Here, we gotta check if we're clicking on a window.
-				// If we are, we have to be holding it and update its absolute position on mouse motion.
+				// Check if we're clicking on a window.
+				// If we are, then we start dragging it.
+
+				for _, win := range wins {
+					dx := int32(mx) - int32(win.x)
+					dy := int32(my) - int32(win.y)
+
+					if dx < 0 || dy < 0 || dx > int32(win.width) || dy > int32(win.height) {
+						continue
+					}
+
+					holding_win = win
+					holding_win_dx, holding_win_dy = dx, dy
+				}
 			}
 
 			return

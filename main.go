@@ -372,6 +372,7 @@ func main() {
 				if clicked_win_internal != nil {
 					holding_win = wins[*clicked_win_internal]
 					holding_win_dx, holding_win_dy = dx, dy
+					holding_win.div.Move(nil, false)
 				}
 			}
 

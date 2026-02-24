@@ -316,12 +316,25 @@ func main() {
 	var mx uint32
 	var my uint32
 
+	get_win_by_mouse := func() (internal *aqua.WmWin, dx, dy int32) {
+		for internal, win := range wins {
+			dx := int32(mx) - int32(win.x)
+			dy := int32(my) - int32(win.y)
+
+			if dx > 0 && dy > 0 && dx < int32(win.width) && dy < int32(win.height) {
+				return &internal, dx, dy
+			}
+		}
+
+		return nil, 0, 0
+	}
+
 	var holding_win *Win = nil
 
 	var holding_win_dx int32
 	var holding_win_dy int32
 
-	wm.RegisterMouseMotionCb(func(is_abs bool, dx float64, dy float64, x float64, y float64, _ float64, _ float64) {
+	wm.RegisterMouseMotionCb(func(time uint32, is_abs bool, dx float64, dy float64, x float64, y float64, _ float64, _ float64) {
 		if !is_abs {
 			return
 		}
@@ -338,28 +351,26 @@ func main() {
 
 			holding_win.div.SetAttr("abs.x", aqua.UiDim{}.Pixels(holding_win.x))
 			holding_win.div.SetAttr("abs.y", aqua.UiDim{}.Pixels(holding_win.y))
+		} else {
+			if internal, dx, dy := get_win_by_mouse(); internal != nil {
+				wm.WinNotifyMouseMotion(*internal, time, uint32(dx), uint32(dy))
+			}
 		}
 	})
 
-	wm.RegisterMouseButtonCb(func(press bool, button uint32) {
+	wm.RegisterMouseButtonCb(func(time uint32, pressed bool, button uint32) {
+		clicked_win_internal, dx, dy := get_win_by_mouse()
+
 		if holding_win != nil || true { // TODO If holding window OR meta modifier is pressed.
-			if !press {
+			if !pressed {
 				// If already moving window, let go of it.
 
 				holding_win = nil
 			} else {
-				// Check if we're clicking on a window.
-				// If we are, then we start dragging it.
+				// If we are clicking on a window, then we start dragging it.
 
-				for _, win := range wins {
-					dx := int32(mx) - int32(win.x)
-					dy := int32(my) - int32(win.y)
-
-					if dx < 0 || dy < 0 || dx > int32(win.width) || dy > int32(win.height) {
-						continue
-					}
-
-					holding_win = win
+				if clicked_win_internal != nil {
+					holding_win = wins[*clicked_win_internal]
 					holding_win_dx, holding_win_dy = dx, dy
 				}
 			}
@@ -367,7 +378,12 @@ func main() {
 			return
 		}
 
-		// TODO Pass click event over to the client.
+		if clicked_win_internal != nil {
+			wm.WinNotifyMouseButton(*clicked_win_internal, time, pressed, button)
+		}
+
+		// Clicked dans le vide.
+		// Maybe we could have some kind of "pulse" animation as feedback to the user here?
 	})
 
 	wm.Loop()

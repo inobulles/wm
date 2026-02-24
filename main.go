@@ -176,7 +176,17 @@ func main() {
 
 	// Start WM loop.
 
+	var win_order []aqua.WmWin
 	wins := make(map[aqua.WmWin]*Win)
+
+	rem_from_win_order := func(win aqua.WmWin) {
+		for i, v := range win_order {
+			if v == win {
+				win_order = append(win_order[:i], win_order[i+1:]...)
+				break
+			}
+		}
+	}
 
 	wm.RegisterNewWinCb(func(internal aqua.WmWin, app_id string) {
 		println("New window:", app_id)
@@ -191,6 +201,7 @@ func main() {
 		win.div.SetAttr("abs.x", aqua.UiDim{}.Zero())
 		win.div.SetAttr("abs.y", aqua.UiDim{}.Zero())
 
+		win_order = append(win_order, internal)
 		wins[internal] = &win
 
 		// TODO When we get a new window:
@@ -213,6 +224,7 @@ func main() {
 		}
 
 		delete(wins, internal_win)
+		rem_from_win_order(internal_win)
 	})
 
 	wm.RegisterRedrawWinCb(func(internal_win aqua.WmWin, x_res, y_res uint32, raw_image unsafe.Pointer) {
@@ -317,7 +329,12 @@ func main() {
 	var my uint32
 
 	get_win_by_mouse := func() (internal *aqua.WmWin, dx, dy int32) {
-		for internal, win := range wins {
+		// Go front to back.
+
+		for i := len(win_order) - 1; i >= 0; i-- {
+			internal := win_order[i]
+			win := wins[internal]
+
 			dx := int32(mx) - int32(win.x)
 			dy := int32(my) - int32(win.y)
 
@@ -373,6 +390,9 @@ func main() {
 					holding_win = wins[*clicked_win_internal]
 					holding_win_dx, holding_win_dy = dx, dy
 					holding_win.div.Move(nil, false)
+
+					rem_from_win_order(*clicked_win_internal)
+					win_order = append(win_order, *clicked_win_internal)
 				}
 			}
 

@@ -1,5 +1,5 @@
 // This Source Form is subject to the terms of the AQUA Software License, v. 1.0.
-// Copyright (c) 2025 Aymeric Wibo
+// Copyright (c) 2025-2026 Aymeric Wibo
 
 package main
 
@@ -19,11 +19,22 @@ import (
 
 const WP_PATH = "wp.jpg"
 
+// WebGPU texture created from an image the WM passed us.
+// These are kept around until the WM tells us the image is about to be destroyed.
+type Image struct {
+	tex  *wgpu.Texture
+	view *wgpu.TextureView // Only for window images; the UI creates its own views of the swapchain images it renders to.
+}
+
 type Win struct {
 	div *aqua.UiElem
 
-	tex  *wgpu.Texture
-	view *wgpu.TextureView
+	// Image the window is currently drawn with.
+
+	image unsafe.Pointer
+
+	// Position and size of the window on screen.
+	// This is that of its geometry, i.e. excluding things like client-side shadows which are in its image.
 
 	x, y          int32
 	width, height uint32
@@ -158,12 +169,13 @@ func main() {
 	cursor := root.AddDiv("")
 
 	cursor.SetAttr("abs", true)
-	cursor.SetAttr("abs.anchor_x", float32(0))
-	cursor.SetAttr("abs.anchor_y", float32(0))
+	cursor.SetAttr("abs.anchor_x", float32(0.5))
+	cursor.SetAttr("abs.anchor_y", float32(0.5))
 
 	cursor.SetAttr("min_w", aqua.UiDim{}.Pixels(10))
 	cursor.SetAttr("min_h", aqua.UiDim{}.Pixels(10))
 
+	// cursor.SetAttr("frost", true)
 	cursor.SetAttr("bg.r", float32(1.0))
 	cursor.SetAttr("bg.g", float32(0.0))
 	cursor.SetAttr("bg.b", float32(1.0))
@@ -178,6 +190,7 @@ func main() {
 
 	var win_order []aqua.WmWin
 	wins := make(map[aqua.WmWin]*Win)
+	images := make(map[unsafe.Pointer]*Image)
 
 	rem_from_win_order := func(win aqua.WmWin) {
 		for i, v := range win_order {
@@ -195,6 +208,7 @@ func main() {
 			div: win_container.AddDiv(""),
 		}
 
+		win.div.SetAttr("frost", true)
 		win.div.SetAttr("abs", true)
 		win.div.SetAttr("abs.anchor_x", float32(0))
 		win.div.SetAttr("abs.anchor_y", float32(0))
@@ -205,23 +219,18 @@ func main() {
 		wins[internal] = &win
 
 		// TODO When we get a new window:
-		// - We should add it to some list that we have.
 		// - We should have a different callback probably for (sub)surfaces of that window (or a way to loop through this?).
 		// - And also a resize (sub)surface callback for giving the VkImage we can turn into a WebGPU texture.
-		// - Then we gotta create a div for the window itself. This will contain the base surface I guess.
 		// - And then that div contains all of the subsurfaces (below, I guess we just don't do above).
 	})
 
 	wm.RegisterDestroyWinCb(func(internal_win aqua.WmWin) {
 		win := wins[internal_win]
-		win.div.Rem()
 
-		if win.view != nil {
-			win.view.Release()
-		}
-		if win.tex != nil {
-			win.tex.Release()
-		}
+		// This also releases the UI's reference to the window's texture view.
+		// The texture itself is released when the WM tells us its image is being destroyed.
+
+		win.div.Rem()
 
 		delete(wins, internal_win)
 		rem_from_win_order(internal_win)
@@ -230,70 +239,92 @@ func main() {
 	wm.RegisterRedrawWinCb(func(internal_win aqua.WmWin, x_res, y_res uint32, raw_image unsafe.Pointer) {
 		win := wins[internal_win]
 
-		// if win.view != nil {
-		// 	win.view.Release()
-		// }
-		// if win.tex != nil {
-		// 	win.tex.Release()
-		// 	// return;
-		// }
-
 		win.width = x_res
 		win.height = y_res
 
-		tex := dev.TextureFromVkImage(raw_image, wgpu.TextureUsageCopySrc|wgpu.TextureUsageTextureBinding, format, x_res, y_res)
-		win.tex = &tex
+		// Only create a texture for the image the first time we see it; the WM keeps passing us the same one until the client starts using a new buffer.
 
-		view, err := tex.CreateView(&wgpu.TextureViewDescriptor{
-			Format:          format,
-			Dimension:       wgpu.TextureViewDimension2D,
-			BaseMipLevel:    0,
-			MipLevelCount:   1,
-			BaseArrayLayer:  0,
-			ArrayLayerCount: 1,
-			Aspect:          wgpu.TextureAspectAll,
-		})
-		if err != nil {
-			panic(err)
+		img, ok := images[raw_image]
+
+		if !ok {
+			tex := dev.TextureFromVkImage(raw_image, wgpu.TextureUsageCopySrc|wgpu.TextureUsageTextureBinding, format, x_res, y_res)
+
+			view, err := tex.CreateView(&wgpu.TextureViewDescriptor{
+				Format:          format,
+				Dimension:       wgpu.TextureViewDimension2D,
+				BaseMipLevel:    0,
+				MipLevelCount:   1,
+				BaseArrayLayer:  0,
+				ArrayLayerCount: 1,
+				Aspect:          wgpu.TextureAspectAll,
+			})
+			if err != nil {
+				panic(err)
+			}
+
+			img = &Image{tex: &tex, view: view}
+			images[raw_image] = img
 		}
-		win.view = view
+
+		win.image = raw_image
 
 		win.div.SetAttr("min_w", aqua.UiDim{}.Pixels(int32(x_res)))
 		win.div.SetAttr("min_h", aqua.UiDim{}.Pixels(int32(y_res)))
 		// win.div.SetAttr("bg.a", float32(1.0))
-		win.div.SetAttr("bg.wgpu_tex_view", view.ToRaw())
+		win.div.SetAttr("bg.wgpu_tex_view", img.view.ToRaw())
 	})
 
 	x := 0.0
 
-	/*
-		wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer) {
-			print("IUYDUIDSFJ\n")
+	var x_res, y_res uint32 = 0, 0
 
-			tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst | wgpu.TextureUsageRenderAttachment, format, 1280, 720)
-			defer tex.Release()
+	// Get the queue once, as each wgpuDeviceGetQueue() call allocates a new reference which must be released.
 
-			cmd_enc := dev.CommandEncoderFromVk(raw_vk_cmd_pool, raw_vk_cmd_buf)
-			defer cmd_enc.Release()
+	queue := dev.GetQueue()
+	defer queue.Release()
 
-			view, err := tex.CreateView(nil)
-			if err != nil {
-				panic(err)
+	var last_submission wgpu.SubmissionIndex
+
+	wm.RegisterDestroyImageCb(func(raw_image unsafe.Pointer) {
+		img, ok := images[raw_image]
+
+		if !ok {
+			return
+		}
+
+		// Nothing must reference the image once we return, so make sure the UI isn't using it anymore either.
+
+		for _, win := range wins {
+			if win.image == raw_image {
+				win.div.SetAttr("bg.wgpu_tex_view", unsafe.Pointer(nil))
+				win.image = nil
 			}
-			defer view.Release()
+		}
 
-			x += 0.01
-			root.SetAttr("rot", float32(x))
+		if img.view != nil {
+			img.view.Release()
+		}
 
-			cmd_enc.UiRender(ui, view, 1280, 720)
-		})
-	*/
+		img.tex.Release()
+		delete(images, raw_image)
 
-	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer) {
-		tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageCopyDst|wgpu.TextureUsageRenderAttachment, format, 1280, 720)
-		defer tex.Release()
+		// WebGPU only actually destroys textures and views once the GPU is done with them, which it checks for when polling.
+		// So wait for everything we've submitted to complete.
+		// Images aren't destroyed often (e.g. when a window is resized), so blocking here is fine.
 
-		queue := dev.GetQueue()
+		dev.Poll(true, uint64(last_submission))
+	})
+
+	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer, new_x_res, new_y_res uint32) {
+		x_res, y_res = new_x_res, new_y_res
+
+		img, ok := images[raw_vk_image]
+
+		if !ok {
+			tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageRenderAttachment, format, x_res, y_res)
+			img = &Image{tex: &tex}
+			images[raw_vk_image] = img
+		}
 
 		// TODO Create WebGPU command encoder for Vulkan command pool and command buffer.
 
@@ -303,16 +334,11 @@ func main() {
 		}
 		defer cmd_enc.Release()
 
-		view, err := tex.CreateView(nil)
-		if err != nil {
-			panic(err)
-		}
-		defer view.Release()
-
 		x += 0.01
-		// root.SetAttr("rot", float32(x))
+		root.SetAttr("rot", float32(x))
 
-		cmd_enc.UiRender(ui, view, 1280, 720)
+		// cursor.SetAttr("abs.x", aqua.UiDim{}.Pixels(int32(100 + x)))
+		cmd_enc.UiRender(ui, img.tex, x_res, y_res)
 
 		cmd_buf, err := cmd_enc.Finish(nil)
 		if err != nil {
@@ -320,13 +346,16 @@ func main() {
 		}
 		defer cmd_buf.Release()
 
-		queue.Submit(cmd_buf)
+		// No need to wait for rendering to finish: the WM makes the output wait for it before displaying the image.
+		// We still poll (without blocking) so that WebGPU can free resources from previous frames which it's done with.
+
+		last_submission = queue.Submit(cmd_buf)
+		dev.Poll(false, uint64(last_submission))
 	})
 
 	// Mouse-related stuff.
 
-	var mx uint32
-	var my uint32
+	var mx, my uint32
 
 	get_win_by_mouse := func() (internal *aqua.WmWin, dx, dy int32) {
 		// Go front to back.
@@ -359,8 +388,8 @@ func main() {
 		cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(x))
 		cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(y))
 
-		mx = uint32(x * 1280)
-		my = uint32(y * 720)
+		mx = uint32(x * float64(x_res))
+		my = uint32(y * float64(y_res))
 
 		if holding_win != nil {
 			holding_win.x = int32(mx) - holding_win_dx
@@ -378,23 +407,30 @@ func main() {
 	wm.RegisterMouseButtonCb(func(time uint32, pressed bool, button uint32) {
 		clicked_win_internal, dx, dy := get_win_by_mouse()
 
-		if holding_win != nil || true { // TODO If holding window OR meta modifier is pressed.
+		// If already moving a window, let go of it.
+
+		if holding_win != nil {
 			if !pressed {
-				// If already moving window, let go of it.
-
 				holding_win = nil
-			} else {
-				// If we are clicking on a window, then we start dragging it.
-
-				if clicked_win_internal != nil {
-					holding_win = wins[*clicked_win_internal]
-					holding_win_dx, holding_win_dy = dx, dy
-					holding_win.div.Move(nil, false)
-
-					rem_from_win_order(*clicked_win_internal)
-					win_order = append(win_order, *clicked_win_internal)
-				}
 			}
+
+			return
+		}
+
+		// Clicking on a window moves it to the front.
+
+		if pressed && clicked_win_internal != nil {
+			wins[*clicked_win_internal].div.Move(nil, false)
+
+			rem_from_win_order(*clicked_win_internal)
+			win_order = append(win_order, *clicked_win_internal)
+		}
+
+		// If clicking on a window while holding the super key, start dragging it instead of passing the click on.
+
+		if pressed && clicked_win_internal != nil {
+			holding_win = wins[*clicked_win_internal]
+			holding_win_dx, holding_win_dy = dx, dy
 
 			return
 		}
@@ -405,6 +441,7 @@ func main() {
 
 		// Clicked dans le vide.
 		// Maybe we could have some kind of "pulse" animation as feedback to the user here?
+		// Or a "stretchy" ripple on the wallpaper!
 	})
 
 	wm.Loop()

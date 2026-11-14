@@ -478,7 +478,7 @@ func main() {
 		}
 	})
 
-	wm.RegisterMouseButtonCb(func(time uint32, pressed bool, button uint32) {
+	wm.RegisterMouseButtonCb(func(time uint32, pressed bool, button uint32, mods aqua.WmMod) {
 		clicked_win_internal, dx, dy := get_win_by_mouse()
 
 		// If already moving a window, let go of it.
@@ -491,31 +491,35 @@ func main() {
 			return
 		}
 
+		// Clicked dans le vide.
+		// Maybe we could have some kind of "pulse" animation as feedback to the user here?
+		// Or a "stretchy" ripple on the wallpaper!
+
+		if clicked_win_internal == nil {
+			return
+		}
+
 		// Clicking on a window moves it to the front.
 
-		if pressed && clicked_win_internal != nil {
+		if pressed {
 			wins[*clicked_win_internal].div.Move(nil, false)
 
 			rem_from_win_order(*clicked_win_internal)
 			win_order = append(win_order, *clicked_win_internal)
 		}
 
-		// If clicking on a window while holding the super key, start dragging it instead of passing the click on.
+		// If clicking on a window while holding the super key, start dragging it.
 
-		if pressed && clicked_win_internal != nil {
+		if pressed && mods & aqua.WM_MOD_ALT != 0 && clicked_win_internal != nil {
 			holding_win = wins[*clicked_win_internal]
 			holding_win_dx, holding_win_dy = dx, dy
 
 			return
 		}
 
-		if clicked_win_internal != nil {
-			wm.WinNotifyMouseButton(*clicked_win_internal, time, pressed, button)
-		}
+		// Pass click through to window.
 
-		// Clicked dans le vide.
-		// Maybe we could have some kind of "pulse" animation as feedback to the user here?
-		// Or a "stretchy" ripple on the wallpaper!
+		wm.WinNotifyMouseButton(*clicked_win_internal, time, pressed, button)
 	})
 
 	wm.Loop()

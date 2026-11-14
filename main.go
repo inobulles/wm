@@ -26,12 +26,21 @@ type Image struct {
 	view *wgpu.TextureView // Only for window images; the UI creates its own views of the swapchain images it renders to.
 }
 
-type Win struct {
+type Surf struct {
 	div *aqua.UiElem
 
-	// Image the window is currently drawn with.
+	// Image the surface is currently drawn with.
 
 	image unsafe.Pointer
+
+	// Position relative to the window's geometry.
+
+	x, y int32
+}
+
+type Win struct {
+	div   *aqua.UiElem
+	surfs []*Surf
 
 	// Position and size of the window on screen.
 	// This is that of its geometry, i.e. excluding things like client-side shadows which are in its image.
@@ -217,11 +226,6 @@ func main() {
 
 		win_order = append(win_order, internal)
 		wins[internal] = &win
-
-		// TODO When we get a new window:
-		// - We should have a different callback probably for (sub)surfaces of that window (or a way to loop through this?).
-		// - And also a resize (sub)surface callback for giving the VkImage we can turn into a WebGPU texture.
-		// - And then that div contains all of the subsurfaces (below, I guess we just don't do above).
 	})
 
 	wm.RegisterDestroyWinCb(func(internal_win aqua.WmWin) {
@@ -236,42 +240,83 @@ func main() {
 		rem_from_win_order(internal_win)
 	})
 
-	wm.RegisterRedrawWinCb(func(internal_win aqua.WmWin, x_res, y_res uint32, raw_image unsafe.Pointer) {
+	// Absolutely positioned elements are positioned in screen space, so surfaces have to be moved along with their window.
+
+	move_surfs := func(win *Win) {
+		for _, surf := range win.surfs {
+			surf.div.SetAttr("abs.x", aqua.UiDim{}.Pixels(win.x+surf.x))
+			surf.div.SetAttr("abs.y", aqua.UiDim{}.Pixels(win.y+surf.y))
+		}
+	}
+
+	wm.RegisterRedrawWinCb(func(internal_win aqua.WmWin, x_res, y_res uint32, wm_surfs []aqua.WmSurf) {
 		win := wins[internal_win]
 
 		win.width = x_res
 		win.height = y_res
 
-		// Only create a texture for the image the first time we see it; the WM keeps passing us the same one until the client starts using a new buffer.
-
-		img, ok := images[raw_image]
-
-		if !ok {
-			tex := dev.TextureFromVkImage(raw_image, wgpu.TextureUsageCopySrc|wgpu.TextureUsageTextureBinding, format, x_res, y_res)
-
-			view, err := tex.CreateView(&wgpu.TextureViewDescriptor{
-				Format:          format,
-				Dimension:       wgpu.TextureViewDimension2D,
-				BaseMipLevel:    0,
-				MipLevelCount:   1,
-				BaseArrayLayer:  0,
-				ArrayLayerCount: 1,
-				Aspect:          wgpu.TextureAspectAll,
-			})
-			if err != nil {
-				panic(err)
-			}
-
-			img = &Image{tex: &tex, view: view}
-			images[raw_image] = img
-		}
-
-		win.image = raw_image
-
 		win.div.SetAttr("min_w", aqua.UiDim{}.Pixels(int32(x_res)))
 		win.div.SetAttr("min_h", aqua.UiDim{}.Pixels(int32(y_res)))
-		// win.div.SetAttr("bg.a", float32(1.0))
-		win.div.SetAttr("bg.wgpu_tex_view", img.view.ToRaw())
+
+		// Make sure we have as many surface elements as the window has surfaces.
+
+		for len(win.surfs) < len(wm_surfs) {
+			surf := &Surf{div: win.div.AddDiv("")}
+
+			surf.div.SetAttr("abs", true)
+			surf.div.SetAttr("abs.anchor_x", float32(0))
+			surf.div.SetAttr("abs.anchor_y", float32(0))
+
+			// Only frost behind the bottom-most surface.
+
+			if len(win.surfs) == 0 {
+				surf.div.SetAttr("frost", true)
+			}
+
+			win.surfs = append(win.surfs, surf)
+		}
+
+		for len(win.surfs) > len(wm_surfs) {
+			win.surfs[len(win.surfs)-1].div.Rem()
+			win.surfs = win.surfs[:len(win.surfs)-1]
+		}
+
+		for i, wm_surf := range wm_surfs {
+			surf := win.surfs[i]
+
+			surf.x, surf.y = wm_surf.X, wm_surf.Y
+			surf.image = wm_surf.RawImage
+
+			// Only create a texture for the image the first time we see it; the WM keeps passing us the same one until the client starts using a new buffer.
+
+			img, ok := images[wm_surf.RawImage]
+
+			if !ok {
+				tex := dev.TextureFromVkImage(wm_surf.RawImage, wgpu.TextureUsageCopySrc|wgpu.TextureUsageTextureBinding, format, wm_surf.XRes, wm_surf.YRes)
+
+				view, err := tex.CreateView(&wgpu.TextureViewDescriptor{
+					Format:          format,
+					Dimension:       wgpu.TextureViewDimension2D,
+					BaseMipLevel:    0,
+					MipLevelCount:   1,
+					BaseArrayLayer:  0,
+					ArrayLayerCount: 1,
+					Aspect:          wgpu.TextureAspectAll,
+				})
+				if err != nil {
+					panic(err)
+				}
+
+				img = &Image{tex: &tex, view: view}
+				images[wm_surf.RawImage] = img
+			}
+
+			surf.div.SetAttr("min_w", aqua.UiDim{}.Pixels(int32(wm_surf.XRes)))
+			surf.div.SetAttr("min_h", aqua.UiDim{}.Pixels(int32(wm_surf.YRes)))
+			surf.div.SetAttr("bg.wgpu_tex_view", img.view.ToRaw())
+		}
+
+		move_surfs(win)
 	})
 
 	x := 0.0
@@ -295,9 +340,11 @@ func main() {
 		// Nothing must reference the image once we return, so make sure the UI isn't using it anymore either.
 
 		for _, win := range wins {
-			if win.image == raw_image {
-				win.div.SetAttr("bg.wgpu_tex_view", unsafe.Pointer(nil))
-				win.image = nil
+			for _, surf := range win.surfs {
+				if surf.image == raw_image {
+					surf.div.SetAttr("bg.wgpu_tex_view", unsafe.Pointer(nil))
+					surf.image = nil
+				}
 			}
 		}
 
@@ -397,6 +444,7 @@ func main() {
 
 			holding_win.div.SetAttr("abs.x", aqua.UiDim{}.Pixels(holding_win.x))
 			holding_win.div.SetAttr("abs.y", aqua.UiDim{}.Pixels(holding_win.y))
+			move_surfs(holding_win)
 		} else {
 			if internal, dx, dy := get_win_by_mouse(); internal != nil {
 				wm.WinNotifyMouseMotion(*internal, time, uint32(dx), uint32(dy))

@@ -181,6 +181,11 @@ func main() {
 	cursor.SetAttr("abs.anchor_x", float32(0.5))
 	cursor.SetAttr("abs.anchor_y", float32(0.5))
 
+	// Start the cursor in the centre of the display.
+
+	cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(0.5))
+	cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(0.5))
+
 	cursor.SetAttr("min_w", aqua.UiDim{}.Pixels(10))
 	cursor.SetAttr("min_h", aqua.UiDim{}.Pixels(10))
 
@@ -323,6 +328,9 @@ func main() {
 
 	var x_res, y_res uint32 = 0, 0
 
+	var mx, my uint32
+	var cursor_x, cursor_y float64 // In pixels.
+
 	// Get the queue once, as each wgpuDeviceGetQueue() call allocates a new reference which must be released.
 
 	queue := dev.GetQueue()
@@ -362,7 +370,16 @@ func main() {
 		dev.Poll(true, uint64(last_submission))
 	})
 
-	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, raw_vk_cmd_pool unsafe.Pointer, raw_vk_cmd_buf unsafe.Pointer, new_x_res, new_y_res uint32) {
+	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, new_x_res, new_y_res uint32) {
+		// We only know the resolution once we get our first frame, so that's when we can centre the cursor.
+
+		if x_res == 0 || y_res == 0 {
+			cursor_x = float64(new_x_res) / 2
+			cursor_y = float64(new_y_res) / 2
+
+			mx, my = uint32(cursor_x), uint32(cursor_y)
+		}
+
 		x_res, y_res = new_x_res, new_y_res
 
 		img, ok := images[raw_vk_image]
@@ -402,8 +419,6 @@ func main() {
 
 	// Mouse-related stuff.
 
-	var mx, my uint32
-
 	get_win_by_mouse := func() (internal *aqua.WmWin, dx, dy int32) {
 		// Go front to back.
 
@@ -427,16 +442,27 @@ func main() {
 	var holding_win_dx int32
 	var holding_win_dy int32
 
-	wm.RegisterMouseMotionCb(func(time uint32, is_abs bool, dx float64, dy float64, x float64, y float64, _ float64, _ float64) {
-		if !is_abs {
+	wm.RegisterMouseMotionCb(func(time uint32, is_abs bool, dx float64, dy float64, x float64, y float64, _ float64, _ float64, mods aqua.WmMod) {
+		if x_res == 0 || y_res == 0 {
 			return
 		}
 
-		cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(x))
-		cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(y))
+		// Absolute motion is what we get when running nested (e.g. under the Wayland backend).
+		// Under DRM (libinput), mice only report relative motion, so we have to accumulate it ourselves.
 
-		mx = uint32(x * float64(x_res))
-		my = uint32(y * float64(y_res))
+		if is_abs {
+			cursor_x = x * float64(x_res)
+			cursor_y = y * float64(y_res)
+		} else {
+			cursor_x = min(max(cursor_x+dx, 0), float64(x_res-1))
+			cursor_y = min(max(cursor_y+dy, 0), float64(y_res-1))
+		}
+
+		cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(cursor_x/float64(x_res)))
+		cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(cursor_y/float64(y_res)))
+
+		mx = uint32(cursor_x)
+		my = uint32(cursor_y)
 
 		if holding_win != nil {
 			holding_win.x = int32(mx) - holding_win_dx

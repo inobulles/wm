@@ -5,19 +5,14 @@ package main
 
 import (
 	"fmt"
-	"image"
-	"image/draw"
 	_ "image/jpeg"
 	_ "image/png"
-	"os"
 	"runtime"
 	"unsafe"
 
 	"obiw.ac/aqua"
 	"obiw.ac/aqua/wgpu"
 )
-
-const WP_PATH = "wp.jpg"
 
 type State struct {
 	wm *aqua.Wm
@@ -103,36 +98,13 @@ func main() {
 	dev := instance.DeviceFromWm(wm)
 	defer dev.Release()
 
-	// Read wallpaper file.
-
-	f, err := os.Open(WP_PATH)
-	if err != nil {
-		panic(err)
-	}
-	defer f.Close()
-
-	img, _, err := image.Decode(f)
-	if err != nil {
-		panic(err)
-	}
-
-	rgba := image.NewRGBA(img.Bounds())
-	draw.Draw(rgba, rgba.Bounds(), img, img.Bounds().Min, draw.Src)
-
 	// Create a UI.
 
 	ui := ui_ctx.Create()
 	defer ui.Destroy()
 
 	root := ui.GetRoot()
-
-	root.SetAttr("bg", aqua.UiRaster{
-		XRes: uint32(img.Bounds().Dx()),
-		YRes: uint32(img.Bounds().Dy()),
-		Data: rgba.Pix,
-	})
-
-	root.AddText("text.title", "Hello WM!")
+	init_wp(root)
 
 	win_container := root.AddDiv("")
 	win_container.SetAttr("abs", true)
@@ -288,8 +260,6 @@ func main() {
 		move_surfs(win)
 	})
 
-	x := 0.0
-
 	var x_res, y_res uint32 = 0, 0
 
 	var mx, my uint32
@@ -361,9 +331,6 @@ func main() {
 			panic(err)
 		}
 		defer cmd_enc.Release()
-
-		x += 0.01
-		root.SetAttr("rot", float32(x))
 
 		// cursor.SetAttr("abs.x", aqua.UiDim{}.Pixels(int32(100 + x)))
 		cmd_enc.UiRender(ui, img.tex, x_res, y_res)

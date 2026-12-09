@@ -26,20 +26,25 @@ func (s *State) get_super_mod() {
 }
 
 func (s *State) key(time uint32, pressed bool, keycode uint32, keysym uint32, mods aqua.WmMod) {
-	if mods&s.super_mod == 0 {
-		// TODO Send key to window.
+	if pressed && mods&s.super_mod != 0 && s.check_bindings(keysym, mods) {
 		return
 	}
 
-	if !pressed {
-		return
+	if internal, ok := s.focused_win(); ok {
+		s.wm.WinNotifyKey(internal, time, pressed, keycode)
 	}
+}
 
+func (s *State) check_bindings(keysym uint32, mods aqua.WmMod) bool {
 	switch keysym {
 	case C.XKB_KEY_Escape:
 		exit_mods := aqua.WM_MOD_CTRL | aqua.WM_MOD_SHIFT
 		if mods&exit_mods == exit_mods {
 			os.Exit(0)
 		}
+	default:
+		return false
 	}
+
+	return true
 }

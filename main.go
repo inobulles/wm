@@ -17,6 +17,8 @@ import (
 type State struct {
 	wm *aqua.Wm
 	super_mod aqua.WmMod
+	cursor *Cursor
+	x_res, y_res uint32
 }
 
 // WebGPU texture created from an image the WM passed us.
@@ -111,25 +113,7 @@ func main() {
 	win_container.SetAttr("min_w", aqua.UiDim{}.Full())
 	win_container.SetAttr("min_h", aqua.UiDim{}.Full())
 
-	cursor := root.AddDiv("")
-
-	cursor.SetAttr("abs", true)
-	cursor.SetAttr("abs.anchor_x", float32(0.5))
-	cursor.SetAttr("abs.anchor_y", float32(0.5))
-
-	// Start the cursor in the centre of the display.
-
-	cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(0.5))
-	cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(0.5))
-
-	cursor.SetAttr("min_w", aqua.UiDim{}.Pixels(10))
-	cursor.SetAttr("min_h", aqua.UiDim{}.Pixels(10))
-
-	// cursor.SetAttr("frost", true)
-	cursor.SetAttr("bg.r", float32(1.0))
-	cursor.SetAttr("bg.g", float32(0.0))
-	cursor.SetAttr("bg.b", float32(1.0))
-	cursor.SetAttr("bg.a", float32(1.0))
+	s.cursor = s.NewCursor(root)
 
 	// Set up WebGPU backend for UI.
 
@@ -260,8 +244,6 @@ func main() {
 		move_surfs(win)
 	})
 
-	var x_res, y_res uint32 = 0, 0
-
 	var mx, my uint32
 	var cursor_x, cursor_y float64 // In pixels.
 
@@ -307,23 +289,23 @@ func main() {
 	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, new_x_res, new_y_res uint32) {
 		// We only know the resolution once we get our first frame, so that's when we can centre the cursor.
 
-		if x_res == 0 || y_res == 0 {
+		if s.x_res == 0 || s.y_res == 0 {
 			cursor_x = float64(new_x_res) / 2
 			cursor_y = float64(new_y_res) / 2
 
 			mx, my = uint32(cursor_x), uint32(cursor_y)
 		}
 
-		if new_x_res != x_res || new_y_res != y_res {
+		if new_x_res != s.x_res || new_y_res != s.y_res {
 			wp.fit(new_x_res, new_y_res)
 		}
 
-		x_res, y_res = new_x_res, new_y_res
+		s.x_res, s.y_res = new_x_res, new_y_res
 
 		img, ok := images[raw_vk_image]
 
 		if !ok {
-			tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageRenderAttachment, format, x_res, y_res)
+			tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageRenderAttachment, format, s.x_res, s.y_res)
 			img = &Image{tex: &tex}
 			images[raw_vk_image] = img
 		}
@@ -337,7 +319,7 @@ func main() {
 		defer cmd_enc.Release()
 
 		// cursor.SetAttr("abs.x", aqua.UiDim{}.Pixels(int32(100 + x)))
-		cmd_enc.UiRender(ui, img.tex, x_res, y_res)
+		cmd_enc.UiRender(ui, img.tex, s.x_res, s.y_res)
 
 		cmd_buf, err := cmd_enc.Finish(nil)
 		if err != nil {
@@ -374,47 +356,8 @@ func main() {
 
 	var holding_win *Win = nil
 
-	var holding_win_dx int32
-	var holding_win_dy int32
-
-	wm.RegisterMouseMotionCb(func(time uint32, is_abs bool, dx float64, dy float64, x float64, y float64, _ float64, _ float64, mods aqua.WmMod) {
-		if x_res == 0 || y_res == 0 {
-			return
-		}
-
-		// Absolute motion is what we get when running nested (e.g. under the Wayland backend).
-		// Under DRM (libinput), mice only report relative motion, so we have to accumulate it ourselves.
-
-		if is_abs {
-			cursor_x = x * float64(x_res)
-			cursor_y = y * float64(y_res)
-		} else {
-			cursor_x = min(max(cursor_x+dx, 0), float64(x_res-1))
-			cursor_y = min(max(cursor_y+dy, 0), float64(y_res-1))
-		}
-
-		cursor.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(cursor_x/float64(x_res)))
-		cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(cursor_y/float64(y_res)))
-
-		mx = uint32(cursor_x)
-		my = uint32(cursor_y)
-
-		if holding_win != nil {
-			holding_win.x = int32(mx) - holding_win_dx
-			holding_win.y = int32(my) - holding_win_dy
-
-			holding_win.div.SetAttr("abs.x", aqua.UiDim{}.Pixels(holding_win.x))
-			holding_win.div.SetAttr("abs.y", aqua.UiDim{}.Pixels(holding_win.y))
-			move_surfs(holding_win)
-		} else {
-			if internal, dx, dy := get_win_by_mouse(); internal != nil {
-				wm.WinNotifyMouseMotion(*internal, time, uint32(dx), uint32(dy))
-			}
-		}
-	})
-
 	wm.RegisterMouseButtonCb(func(time uint32, pressed bool, button uint32, mods aqua.WmMod) {
-		clicked_win_internal, dx, dy := get_win_by_mouse()
+		clicked_win_internal, _, _ := get_win_by_mouse()
 
 		// If already moving a window, let go of it.
 
@@ -447,8 +390,6 @@ func main() {
 
 		if pressed && mods & aqua.WM_MOD_ALT != 0 && clicked_win_internal != nil {
 			holding_win = wins[*clicked_win_internal]
-			holding_win_dx, holding_win_dy = dx, dy
-
 			return
 		}
 
@@ -457,6 +398,7 @@ func main() {
 		wm.WinNotifyMouseButton(*clicked_win_internal, time, pressed, button)
 	})
 
+	wm.RegisterMouseMotionCb(s.mouse_motion)
 	wm.RegisterKeyCb(s.key)
 
 	wm.Loop()

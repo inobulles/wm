@@ -113,47 +113,7 @@ func main() {
 	s.queue = dev.GetQueue()
 	defer s.queue.Release()
 
-	var holding_win *Win = nil
-
-	wm.RegisterMouseButtonCb(func(time uint32, pressed bool, button uint32, mods aqua.WmMod) {
-		clicked, _, _, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y))
-
-		// If already moving a window, let go of it.
-
-		if holding_win != nil {
-			if !pressed {
-				holding_win = nil
-			}
-
-			return
-		}
-
-		// Clicked dans le vide.
-		// Maybe we could have some kind of "pulse" animation as feedback to the user here?
-		// Or a "stretchy" ripple on the wallpaper!
-
-		if !ok {
-			return
-		}
-
-		// Clicking on a window moves it to the front.
-
-		if pressed {
-			s.raise_win(clicked)
-		}
-
-		// If clicking on a window while holding the super key, start dragging it.
-
-		if pressed && mods&s.super_mod != 0 {
-			holding_win = s.wins[clicked]
-			return
-		}
-
-		// Pass click through to window.
-
-		wm.WinNotifyMouseButton(clicked, time, pressed, button)
-	})
-
+	wm.RegisterMouseButtonCb(s.mouse_button)
 	wm.RegisterNewWinCb(s.new_win)
 	wm.RegisterDestroyWinCb(s.destroy_win)
 	wm.RegisterRedrawWinCb(s.redraw_win)

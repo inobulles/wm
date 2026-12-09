@@ -66,6 +66,8 @@ func (op *OpDefault) button(s *State, time uint32, pressed bool, button uint32, 
 	if mods&s.super_mod != 0 {
 		win := s.wins[clicked]
 
+		s.set_win_anim(win, false)
+
 		s.set_op(&OpMove{
 			win:         clicked,
 			grab_button: button,
@@ -184,8 +186,8 @@ func (op *OpMove) key(s *State, time uint32, pressed bool, keycode uint32, keysy
 		win := s.wins[op.win]
 		win.x, win.y = op.orig_x, op.orig_y
 
+		s.set_win_anim(win, true)
 		s.map_win(win)
-		s.wm.ScheduleFrame()
 	}
 
 	return true

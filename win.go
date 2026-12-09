@@ -28,6 +28,9 @@ type Win struct {
 
 	// Whether the window has been given its initial position yet.
 	mapped bool
+
+	// Whether changes to the position and size of the window and its surfaces are animated (see State.set_win_anim).
+	anim bool
 }
 
 func (s *State) new_win(internal aqua.WmWin, app_id string) {
@@ -48,7 +51,7 @@ func (s *State) new_win(internal aqua.WmWin, app_id string) {
 	win.div.SetAttr("abs.x", aqua.UiDim{}.Zero())
 	win.div.SetAttr("abs.y", aqua.UiDim{}.Zero())
 
-	win.div.SetAttr("display_rect.anim", false)
+	s.set_win_anim(win, false)
 
 	s.win_order = append(s.win_order, internal)
 	s.wins[internal] = win
@@ -95,6 +98,15 @@ func (s *State) map_win(win *Win) {
 	}
 }
 
+func (s *State) set_win_anim(win *Win, anim bool) {
+	win.anim = anim
+	win.div.SetAttr("display_rect.anim", anim)
+
+	for _, surf := range win.surfs {
+		surf.div.SetAttr("display_rect.anim", anim)
+	}
+}
+
 func (s *State) update_surfs(win *Win, wm_surfs []aqua.WmSurf) {
 	for len(win.surfs) < len(wm_surfs) {
 		surf := &Surf{div: win.div.AddDiv("")}
@@ -102,7 +114,7 @@ func (s *State) update_surfs(win *Win, wm_surfs []aqua.WmSurf) {
 		surf.div.SetAttr("abs", true)
 		surf.div.SetAttr("abs.anchor_x", float32(0))
 		surf.div.SetAttr("abs.anchor_y", float32(0))
-		surf.div.SetAttr("display_rect.anim", false)
+		surf.div.SetAttr("display_rect.anim", win.anim)
 
 		win.surfs = append(win.surfs, surf)
 	}

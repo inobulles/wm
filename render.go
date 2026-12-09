@@ -6,6 +6,7 @@ package main
 import (
 	"unsafe"
 
+	"obiw.ac/aqua"
 	"obiw.ac/aqua/wgpu"
 )
 

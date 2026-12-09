@@ -24,48 +24,9 @@ func (s *State) mouse_motion(time uint32, is_abs bool, dx, dy, x, y, _, _ float6
 	s.cursor.UpdatePos()
 	s.wm.ScheduleFrame()
 
-	// Pass mouse motion event on to underlying window.
-
-	if internal, dx, dy, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y)); ok {
-		s.wm.WinNotifyMouseMotion(internal, time, uint32(dx), uint32(dy))
-	}
+	s.op.motion(s, time, int32(s.cursor.x), int32(s.cursor.y))
 }
 
 func (s *State) mouse_button(time uint32, pressed bool, button uint32, mods aqua.WmMod) {
-	clicked, _, _, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y))
-
-	// If already moving a window, let go of it.
-
-	// if holding_win != nil {
-	// 	if !pressed {
-	// 		holding_win = nil
-	// 	}
-
-	// 	return
-	// }
-
-	// Clicked dans le vide.
-	// Maybe we could have some kind of "pulse" animation as feedback to the user here?
-	// Or a "stretchy" ripple on the wallpaper!
-
-	if !ok {
-		return
-	}
-
-	// Clicking on a window moves it to the front.
-
-	if pressed {
-		s.raise_win(clicked)
-	}
-
-	// If clicking on a window while holding the super key, start dragging it.
-
-	// if pressed && mods&s.super_mod != 0 {
-	// 	holding_win = s.wins[clicked]
-	// 	return
-	// }
-
-	// Pass click through to window.
-
-	s.wm.WinNotifyMouseButton(clicked, time, pressed, button)
+	s.op.button(s, time, pressed, button, mods)
 }

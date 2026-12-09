@@ -30,6 +30,10 @@ func (s *State) key(time uint32, pressed bool, keycode uint32, keysym uint32, mo
 		return
 	}
 
+	if s.op.key(s, time, pressed, keycode, keysym, mods) {
+		return
+	}
+
 	if internal, ok := s.focused_win(); ok {
 		s.wm.WinNotifyKey(internal, time, pressed, keycode)
 	}

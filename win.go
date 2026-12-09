@@ -55,6 +55,8 @@ func (s *State) new_win(internal aqua.WmWin, app_id string) {
 }
 
 func (s *State) destroy_win(internal aqua.WmWin) {
+	s.op.win_destroyed(s, internal)
+
 	// The textures themselves are released when the WM tells us their images are being destroyed.
 
 	s.wins[internal].div.Rem()

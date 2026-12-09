@@ -24,6 +24,7 @@ type State struct {
 	super_mod       aqua.WmMod
 	wp              *Wp
 	cursor          *Cursor
+	op              Op
 	x_res, y_res    uint32
 
 	win_container *aqua.UiElem
@@ -72,6 +73,7 @@ func main() {
 		format: wgpu.TextureFormatBGRA8Unorm,
 		wins:   make(map[aqua.WmWin]*Win),
 		images: make(map[unsafe.Pointer]*Image),
+		op:     &OpDefault{},
 	}
 	s.get_super_mod()
 

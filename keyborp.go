@@ -46,6 +46,10 @@ func (s *State) check_bindings(keysym uint32, mods aqua.WmMod) bool {
 		if mods&exit_mods == exit_mods {
 			os.Exit(0)
 		}
+	case C.XKB_KEY_t, C.XKB_KEY_T:
+		launch("kitty")
+	case C.XKB_KEY_b, C.XKB_KEY_B:
+		launch("firefox")
 	case C.XKB_KEY_q, C.XKB_KEY_Q:
 		if internal, ok := s.focused_win(); ok {
 			s.wm.WinClose(internal)

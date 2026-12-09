@@ -22,7 +22,9 @@ func (s *State) mouse_motion(time uint32, is_abs bool, dx, dy, x, y, _, _ float6
 	s.cursor.UpdatePos()
 	println(dx, dy, x, y, is_abs)
 
-	// TODO Pass mouse motion on to window (aqua.WinNotifyMouseMotion()).
+	if internal, dx, dy, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y)); ok {
+		s.wm.WinNotifyMouseMotion(internal, time, uint32(dx), uint32(dy))
+	}
 }
 
 // TODO Move mouse button event handler here.

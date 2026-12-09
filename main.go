@@ -4,6 +4,7 @@
 package main
 
 import (
+	"slices"
 	"fmt"
 	_ "image/jpeg"
 	_ "image/png"
@@ -261,8 +262,7 @@ func main() {
 	get_win_by_mouse := func() (internal *aqua.WmWin, dx, dy int32) {
 		// Go front to back.
 
-		for i := len(win_order) - 1; i >= 0; i-- {
-			internal := win_order[i]
+		for _, internal := range slices.Backward(win_order) {
 			win := wins[internal]
 
 			dx := int32(mx) - int32(win.x)

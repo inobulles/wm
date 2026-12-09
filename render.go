@@ -35,8 +35,6 @@ func (s *State) redraw(raw_vk_image unsafe.Pointer, x_res, y_res uint32) {
 		s.images[raw_vk_image] = img
 	}
 
-	// TODO Create WebGPU command encoder for Vulkan command pool and command buffer.
-
 	cmd_enc, err := s.dev.CreateCommandEncoder(&wgpu.CommandEncoderDescriptor{})
 	if err != nil {
 		panic(err)

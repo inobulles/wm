@@ -163,6 +163,14 @@ func (s *State) rem_from_win_order(internal aqua.WmWin) {
 	}
 }
 
+func (s *State) focused_win() (aqua.WmWin, bool) {
+	if len(s.win_order) == 0 {
+		return 0, false
+	}
+
+	return s.win_order[len(s.win_order)-1], true
+}
+
 func (s *State) win_at(x, y int32) (internal aqua.WmWin, dx, dy int32, ok bool) {
 	for _, internal := range slices.Backward(s.win_order) {
 		win := s.wins[internal]

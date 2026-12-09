@@ -51,6 +51,9 @@ func (s *State) new_win(internal aqua.WmWin, app_id string) {
 	win.div.SetAttr("abs.x", aqua.UiDim{}.Zero())
 	win.div.SetAttr("abs.y", aqua.UiDim{}.Zero())
 
+	win.div.SetAttr("scale", float32(0.9))
+	win.div.SetAttr("scale.anim", float32(1.0))
+
 	s.set_win_anim(win, false)
 
 	s.win_order = append(s.win_order, internal)

@@ -104,7 +104,7 @@ func main() {
 	defer ui.Destroy()
 
 	root := ui.GetRoot()
-	init_wp(root)
+	wp := init_wp(root)
 
 	win_container := root.AddDiv("")
 	win_container.SetAttr("abs", true)
@@ -312,6 +312,10 @@ func main() {
 			cursor_y = float64(new_y_res) / 2
 
 			mx, my = uint32(cursor_x), uint32(cursor_y)
+		}
+
+		if new_x_res != x_res || new_y_res != y_res {
+			wp.fit(new_x_res, new_y_res)
 		}
 
 		x_res, y_res = new_x_res, new_y_res

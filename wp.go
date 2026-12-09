@@ -14,7 +14,12 @@ import (
 
 const WP_PATH = "wp.jpg"
 
-func init_wp(root *aqua.UiElem) {
+type Wp struct {
+	div          *aqua.UiElem
+	x_res, y_res uint32
+}
+
+func init_wp(root *aqua.UiElem) *Wp {
 	rgba := load_wp(WP_PATH)
 	wp := root.AddDiv("")
 
@@ -31,10 +36,31 @@ func init_wp(root *aqua.UiElem) {
 	wp.SetAttr("abs.x", aqua.UiDim{}.ParentFrac(0.5))
 	wp.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(0.5))
 
-	// TODO Fit and preserve aspect ratio.
-
 	wp.SetAttr("min_w", aqua.UiDim{}.Full())
 	wp.SetAttr("min_h", aqua.UiDim{}.Full())
+
+	return &Wp{
+		div:   wp,
+		x_res: uint32(rgba.Bounds().Dx()),
+		y_res: uint32(rgba.Bounds().Dy()),
+	}
+}
+
+func (wp *Wp) fit(x_res, y_res uint32) {
+	if wp.x_res == 0 || wp.y_res == 0 || x_res == 0 || y_res == 0 {
+		return
+	}
+
+	wp_aspect := float64(wp.x_res) / float64(wp.y_res)
+	aspect := float64(x_res) / float64(y_res)
+
+	if wp_aspect > aspect {
+		wp.div.SetAttr("min_w", aqua.UiDim{}.ParentFrac(wp_aspect/aspect))
+		wp.div.SetAttr("min_h", aqua.UiDim{}.Full())
+	} else {
+		wp.div.SetAttr("min_w", aqua.UiDim{}.Full())
+		wp.div.SetAttr("min_h", aqua.UiDim{}.ParentFrac(aspect/wp_aspect))
+	}
 }
 
 func load_wp(path string) *image.RGBA {

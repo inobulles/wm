@@ -19,8 +19,12 @@ func (s *State) mouse_motion(time uint32, is_abs bool, dx, dy, x, y, _, _ float6
 		s.cursor.y = min(max(s.cursor.y+dy, 0), float64(s.y_res-1))
 	}
 
+	// The software cursor is drawn as part of our UI, so moving it means we need a new frame.
+
 	s.cursor.UpdatePos()
-	println(dx, dy, x, y, is_abs)
+	s.wm.ScheduleFrame()
+
+	// Pass mouse motion event on to underlying window.
 
 	if internal, dx, dy, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y)); ok {
 		s.wm.WinNotifyMouseMotion(internal, time, uint32(dx), uint32(dy))

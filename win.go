@@ -48,6 +48,8 @@ func (s *State) new_win(internal aqua.WmWin, app_id string) {
 	win.div.SetAttr("abs.x", aqua.UiDim{}.Zero())
 	win.div.SetAttr("abs.y", aqua.UiDim{}.Zero())
 
+	win.div.SetAttr("display_rect.anim", false)
+
 	s.win_order = append(s.win_order, internal)
 	s.wins[internal] = win
 }
@@ -98,6 +100,7 @@ func (s *State) update_surfs(win *Win, wm_surfs []aqua.WmSurf) {
 		surf.div.SetAttr("abs", true)
 		surf.div.SetAttr("abs.anchor_x", float32(0))
 		surf.div.SetAttr("abs.anchor_y", float32(0))
+		surf.div.SetAttr("display_rect.anim", false)
 
 		win.surfs = append(win.surfs, surf)
 	}

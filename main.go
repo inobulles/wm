@@ -75,7 +75,7 @@ func main() {
 	}
 	s.get_super_mod()
 
-	// Create WebGPU instance and get device from WM.
+	// Create WebGPU instance, get device from WM, and initialize UI WebGPU backend.
 
 	instance := wgpu.CreateInstance(&wgpu.InstanceDescriptor{
 		Backends: wgpu.WGPUInstanceBackend_Vulkan,
@@ -89,10 +89,15 @@ func main() {
 	defer dev.Release()
 	s.dev = &dev
 
+	s.queue = dev.GetQueue()
+	defer s.queue.Release()
+
 	// Create a UI.
 
 	s.ui = ui_ctx.Create()
 	defer s.ui.Destroy()
+
+	dev.UiInit(s.ui, s.format)
 
 	root := s.ui.GetRoot()
 	s.wp = init_wp(root)
@@ -104,14 +109,7 @@ func main() {
 
 	s.cursor = s.NewCursor(root)
 
-	// Set up WebGPU backend for UI.
-
-	dev.UiInit(s.ui, s.format)
-
-	// Get the queue once, as each wgpuDeviceGetQueue() call allocates a new reference which must be released.
-
-	s.queue = dev.GetQueue()
-	defer s.queue.Release()
+	// Register all the various callbacks for the WM.
 
 	wm.RegisterMouseButtonCb(s.mouse_button)
 	wm.RegisterNewWinCb(s.new_win)

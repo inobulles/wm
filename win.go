@@ -39,6 +39,7 @@ func (s *State) new_win(internal aqua.WmWin, app_id string) {
 	win := &Win{div: s.win_container.AddDiv("")}
 
 	win.div.SetAttr("frost", true)
+	win.div.SetAttr("shadow", float32(1.0))
 	win.div.SetAttr("bg", aqua.UiRaster{
 		XRes: 1,
 		YRes: 1,

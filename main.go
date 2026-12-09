@@ -254,8 +254,8 @@ func main() {
 
 	// Get the queue once, as each wgpuDeviceGetQueue() call allocates a new reference which must be released.
 
-	queue := dev.GetQueue()
-	defer queue.Release()
+	s.queue = dev.GetQueue()
+	defer s.queue.Release()
 
 	// Mouse-related stuff.
 

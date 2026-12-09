@@ -19,6 +19,11 @@ import (
 
 const WP_PATH = "wp.jpg"
 
+type State struct {
+	wm *aqua.Wm
+	super_mod aqua.WmMod
+}
+
 // WebGPU texture created from an image the WM passed us.
 // These are kept around until the WM tells us the image is about to be destroyed.
 type Image struct {
@@ -81,6 +86,9 @@ func main() {
 
 	wm := wm_ctx.Create()
 	defer wm.Destroy()
+
+	s := &State{wm: wm}
+	s.get_super_mod()
 
 	// Create WebGPU instance and get device from WM.
 
@@ -477,6 +485,8 @@ func main() {
 
 		wm.WinNotifyMouseButton(*clicked_win_internal, time, pressed, button)
 	})
+
+	wm.RegisterKeyCb(s.key)
 
 	wm.Loop()
 }

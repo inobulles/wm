@@ -24,8 +24,16 @@ func (s *State) image_destroy(raw_image unsafe.Pointer) {
 		return
 	}
 
-	// TODO Nothing must reference the image once we return, so make sure UI isn't using it anymore.
-	// That means we go through all windows and their surfaces and see which ones still use the image.
+	// Nothing must reference the image once we return, so make sure the UI isn't using it anymore.
+
+	for _, win := range s.wins {
+		for _, surf := range win.surfs {
+			if surf.image == raw_image {
+				surf.div.SetAttr("bg.wgpu_tex_view", unsafe.Pointer(nil))
+				surf.image = nil
+			}
+		}
+	}
 
 	if img.view != nil {
 		img.view.Release()

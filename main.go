@@ -15,17 +15,19 @@ import (
 )
 
 type State struct {
-	wm *aqua.Wm
-	super_mod aqua.WmMod
-	cursor *Cursor
-	x_res, y_res uint32
-}
+	wm              *aqua.Wm
+	ui              *aqua.Ui
+	dev             *wgpu.Device
+	queue           *wgpu.Queue
+	format          wgpu.TextureFormat
+	last_submission wgpu.SubmissionIndex
+	super_mod       aqua.WmMod
+	wp              *Wp
+	cursor          *Cursor
+	x_res, y_res    uint32
 
-// WebGPU texture created from an image the WM passed us.
-// These are kept around until the WM tells us the image is about to be destroyed.
-type Image struct {
-	tex  *wgpu.Texture
-	view *wgpu.TextureView // Only for window images; the UI creates its own views of the swapchain images it renders to.
+	// Track images until we are told to get rid of them.
+	images map[unsafe.Pointer]*Image
 }
 
 type Surf struct {
@@ -84,7 +86,10 @@ func main() {
 	wm := wm_ctx.Create()
 	defer wm.Destroy()
 
-	s := &State{wm: wm}
+	s := &State{
+		wm:     wm,
+		format: wgpu.TextureFormatBGRA8Unorm,
+	}
 	s.get_super_mod()
 
 	// Create WebGPU instance and get device from WM.
@@ -99,14 +104,15 @@ func main() {
 
 	dev := instance.DeviceFromWm(wm)
 	defer dev.Release()
+	s.dev = &dev
 
 	// Create a UI.
 
-	ui := ui_ctx.Create()
-	defer ui.Destroy()
+	s.ui = ui_ctx.Create()
+	defer s.ui.Destroy()
 
-	root := ui.GetRoot()
-	wp := init_wp(root)
+	root := s.ui.GetRoot()
+	s.wp = init_wp(root)
 
 	win_container := root.AddDiv("")
 	win_container.SetAttr("abs", true)
@@ -117,8 +123,7 @@ func main() {
 
 	// Set up WebGPU backend for UI.
 
-	format := wgpu.TextureFormatBGRA8Unorm
-	dev.UiInit(ui, format)
+	dev.UiInit(s.ui, s.format)
 
 	// Start WM loop.
 
@@ -217,10 +222,10 @@ func main() {
 			img, ok := images[wm_surf.RawImage]
 
 			if !ok {
-				tex := dev.TextureFromVkImage(wm_surf.RawImage, wgpu.TextureUsageCopySrc|wgpu.TextureUsageTextureBinding, format, wm_surf.XRes, wm_surf.YRes)
+				tex := dev.TextureFromVkImage(wm_surf.RawImage, wgpu.TextureUsageCopySrc|wgpu.TextureUsageTextureBinding, s.format, wm_surf.XRes, wm_surf.YRes)
 
 				view, err := tex.CreateView(&wgpu.TextureViewDescriptor{
-					Format:          format,
+					Format:          s.format,
 					Dimension:       wgpu.TextureViewDimension2D,
 					BaseMipLevel:    0,
 					MipLevelCount:   1,
@@ -245,94 +250,11 @@ func main() {
 	})
 
 	var mx, my uint32
-	var cursor_x, cursor_y float64 // In pixels.
 
 	// Get the queue once, as each wgpuDeviceGetQueue() call allocates a new reference which must be released.
 
 	queue := dev.GetQueue()
 	defer queue.Release()
-
-	var last_submission wgpu.SubmissionIndex
-
-	wm.RegisterDestroyImageCb(func(raw_image unsafe.Pointer) {
-		img, ok := images[raw_image]
-
-		if !ok {
-			return
-		}
-
-		// Nothing must reference the image once we return, so make sure the UI isn't using it anymore either.
-
-		for _, win := range wins {
-			for _, surf := range win.surfs {
-				if surf.image == raw_image {
-					surf.div.SetAttr("bg.wgpu_tex_view", unsafe.Pointer(nil))
-					surf.image = nil
-				}
-			}
-		}
-
-		if img.view != nil {
-			img.view.Release()
-		}
-
-		img.tex.Release()
-		delete(images, raw_image)
-
-		// WebGPU only actually destroys textures and views once the GPU is done with them, which it checks for when polling.
-		// So wait for everything we've submitted to complete.
-		// Images aren't destroyed often (e.g. when a window is resized), so blocking here is fine.
-
-		dev.Poll(true, uint64(last_submission))
-	})
-
-	wm.RegisterRedrawCb(func(raw_vk_image unsafe.Pointer, new_x_res, new_y_res uint32) {
-		// We only know the resolution once we get our first frame, so that's when we can centre the cursor.
-
-		if s.x_res == 0 || s.y_res == 0 {
-			cursor_x = float64(new_x_res) / 2
-			cursor_y = float64(new_y_res) / 2
-
-			mx, my = uint32(cursor_x), uint32(cursor_y)
-		}
-
-		if new_x_res != s.x_res || new_y_res != s.y_res {
-			wp.fit(new_x_res, new_y_res)
-		}
-
-		s.x_res, s.y_res = new_x_res, new_y_res
-
-		img, ok := images[raw_vk_image]
-
-		if !ok {
-			tex := dev.TextureFromVkImage(raw_vk_image, wgpu.TextureUsageRenderAttachment, format, s.x_res, s.y_res)
-			img = &Image{tex: &tex}
-			images[raw_vk_image] = img
-		}
-
-		// TODO Create WebGPU command encoder for Vulkan command pool and command buffer.
-
-		cmd_enc, err := dev.CreateCommandEncoder(&wgpu.CommandEncoderDescriptor{})
-		if err != nil {
-			panic(err)
-		}
-		defer cmd_enc.Release()
-
-		// cursor.SetAttr("abs.x", aqua.UiDim{}.Pixels(int32(100 + x)))
-		cmd_enc.UiRender(ui, img.tex, s.x_res, s.y_res)
-
-		cmd_buf, err := cmd_enc.Finish(nil)
-		if err != nil {
-			panic(err)
-		}
-		defer cmd_buf.Release()
-
-		// No need to wait for rendering to finish: the WM makes the output wait for it before displaying the image.
-		// We still poll (without blocking) so that WebGPU can free resources from previous frames which it's done with.
-
-		last_submission = queue.Submit(cmd_buf)
-		dev.Poll(false, uint64(last_submission))
-	})
 
 	// Mouse-related stuff.
 
@@ -388,7 +310,7 @@ func main() {
 
 		// If clicking on a window while holding the super key, start dragging it.
 
-		if pressed && mods & aqua.WM_MOD_ALT != 0 && clicked_win_internal != nil {
+		if pressed && mods&aqua.WM_MOD_ALT != 0 && clicked_win_internal != nil {
 			holding_win = wins[*clicked_win_internal]
 			return
 		}
@@ -398,6 +320,8 @@ func main() {
 		wm.WinNotifyMouseButton(*clicked_win_internal, time, pressed, button)
 	})
 
+	wm.RegisterRedrawCb(s.redraw)
+	wm.RegisterDestroyImageCb(s.image_destroy)
 	wm.RegisterMouseMotionCb(s.mouse_motion)
 	wm.RegisterKeyCb(s.key)
 

@@ -24,3 +24,5 @@ func (s *State) mouse_motion(time uint32, is_abs bool, dx, dy, x, y, _, _ float6
 
 	// TODO Pass mouse motion on to window (aqua.WinNotifyMouseMotion()).
 }
+
+// TODO Move mouse button event handler here.

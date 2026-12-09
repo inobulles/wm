@@ -61,61 +61,17 @@ func main() {
 	descr := ctx.GetKosDescr()
 	fmt.Printf("AQUA context initialized successfully: KOS v%d, %s.\n", descr.ApiVers, descr.Name)
 
-	var iter *aqua.VdevIter
-
-	// Get WM VDEV.
+	// Get VDEVs.
 
 	wm_comp := ctx.WmInit()
-	iter = wm_comp.NewVdevIter()
-
-	var found *aqua.VdevDescr
-
-	for vdev := iter.Next(); vdev != nil; vdev = iter.Next() {
-		fmt.Printf("Found WM VDEV: %s (\"%s\", from \"%s\").\n", vdev.Spec, vdev.Human, vdev.VdriverHuman)
-		found = vdev
-	}
-
-	if found == nil {
-		panic("No WM VDEV found.")
-	}
-
-	wm_ctx := wm_comp.Conn(found)
+	wm_ctx := wm_comp.Conn(find_vdev("WM", wm_comp.NewVdevIter()))
 	defer wm_ctx.Disconn()
 
-	// Get WebGPU VDEV.
-
-	wgpu_comp := ctx.WgpuInit()
-	iter = wgpu_comp.NewVdevIter()
-
-	for vdev := iter.Next(); vdev != nil; vdev = iter.Next() {
-		fmt.Printf("Found WebGPU VDEV: %s (\"%s\", from \"%s\").\n", vdev.Spec, vdev.Human, vdev.VdriverHuman)
-		found = vdev
-	}
-
-	if found == nil {
-		panic("No WebGPU VDEV found.")
-	}
-
-	_ = wgpu.Conn(found)
+	_ = wgpu.Conn(find_vdev("WebGPU", ctx.WgpuInit().NewVdevIter()))
 	defer wgpu.Disconn()
 
-	// Get UI VDEV.
-
 	ui_comp := ctx.UiInit()
-	iter = ui_comp.NewVdevIter()
-
-	found = nil
-
-	for vdev := iter.Next(); vdev != nil; vdev = iter.Next() {
-		fmt.Printf("Found UI VDEV: %s (\"%s\", from \"%s\").\n", vdev.Spec, vdev.Human, vdev.VdriverHuman)
-		found = vdev
-	}
-
-	if found == nil {
-		panic("No UI VDEV found.")
-	}
-
-	ui_ctx := ui_comp.Conn(found)
+	ui_ctx := ui_comp.Conn(find_vdev("UI", ui_comp.NewVdevIter()))
 
 	if ui_ctx.GetSupportedBackends()&aqua.UI_BACKEND_WGPU == 0 {
 		panic("WebGPU UI backend is not supported.")

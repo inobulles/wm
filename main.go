@@ -99,6 +99,10 @@ func main() {
 	s.ui = ui_ctx.Create()
 	defer s.ui.Destroy()
 
+	s.ui.RegisterNeedsFrameCb(func() {
+		s.wm.ScheduleFrame()
+	})
+
 	dev.UiInit(s.ui, s.format)
 
 	root := s.ui.GetRoot()

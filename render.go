@@ -41,7 +41,11 @@ func (s *State) redraw(raw_vk_image unsafe.Pointer, x_res, y_res uint32) {
 	}
 	defer cmd_enc.Release()
 
-	cmd_enc.UiRender(s.ui, img.tex, s.x_res, s.y_res)
+	// The UI tells us if it needs another frame (e.g. because it's still animating).
+
+	if cmd_enc.UiRender(s.ui, img.tex, s.x_res, s.y_res)&aqua.UI_RENDER_FLAG_NEEDS_FRAME != 0 {
+		s.wm.ScheduleFrame()
+	}
 
 	cmd_buf, err := cmd_enc.Finish(nil)
 	if err != nil {

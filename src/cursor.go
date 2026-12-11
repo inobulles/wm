@@ -7,6 +7,8 @@ import (
 	"obiw.ac/aqua"
 )
 
+const CURSOR_SIZE = 96
+
 type Cursor struct {
 	sw_cursor *aqua.UiElem
 
@@ -21,13 +23,16 @@ func (s *State) NewCursor(root *aqua.UiElem) *Cursor {
 	sw_cursor.SetAttr("abs", true)
 	sw_cursor.SetAttr("display_rect.anim", false)
 
-	sw_cursor.SetAttr("min_w", aqua.UiDim{}.Pixels(10))
-	sw_cursor.SetAttr("min_h", aqua.UiDim{}.Pixels(10))
+	sw_cursor.SetAttr("min_w", aqua.UiDim{}.Pixels(CURSOR_SIZE))
+	sw_cursor.SetAttr("min_h", aqua.UiDim{}.Pixels(CURSOR_SIZE))
+
+	sw_cursor.SetAttr("corner_radius", float32(0))
+	sw_cursor.SetAttr("shadow", float32(0))
 
 	sw_cursor.SetAttr("bg.r", float32(1.0))
 	sw_cursor.SetAttr("bg.g", float32(0.0))
 	sw_cursor.SetAttr("bg.b", float32(1.0))
-	sw_cursor.SetAttr("bg.a", float32(1.0))
+	sw_cursor.SetAttr("bg.a", float32(127.0/255))
 
 	// Anchor is equivalent to the hotspot of the cursor.
 

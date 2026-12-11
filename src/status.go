@@ -141,10 +141,10 @@ func (s *Status) poll_temp() {
 }
 
 func (s *Status) get_str() string {
-	str := time.Now().Format("15:04:05 - 2 Jan 2006") + " - " + get_bat_str()
+	str := time.Now().Format("15:04:05 • 2 Jan 2006") + " • " + get_bat_str()
 
 	if temp := s.temp.Load(); temp != nil {
-		str += " - " + *temp
+		str += " • " + *temp
 	}
 
 	return str

@@ -16,6 +16,7 @@ func (s *State) redraw(raw_vk_image unsafe.Pointer, x_res, y_res uint32) {
 	if s.x_res == 0 || s.y_res == 0 {
 		s.cursor.x = float64(x_res) / 2
 		s.cursor.y = float64(y_res) / 2
+		s.cursor.UpdatePos()
 	}
 
 	// Refit wallpaper if resolution changes.
@@ -44,7 +45,7 @@ func (s *State) redraw(raw_vk_image unsafe.Pointer, x_res, y_res uint32) {
 
 	s.update_win_visibility()
 	s.status.update()
-	s.cursor.Render(cmd_enc)
+	s.cursor.Render(cmd_enc, s.format)
 
 	// The UI tells us if it needs another frame (e.g. because it's still animating).
 

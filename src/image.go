@@ -12,7 +12,7 @@ import (
 type Image struct {
 	tex *wgpu.Texture
 
-	// Only for window images, not swapchain images.
+	// Only for window and HW cursor images, not swapchain images.
 
 	view *wgpu.TextureView
 }

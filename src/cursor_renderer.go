@@ -12,11 +12,16 @@ import (
 const CURSOR_SHADER_PATH = "shaders/cursor.wgsl"
 
 type CursorRenderer struct {
-	shader   *wgpu.ShaderModule
-	pipeline *wgpu.RenderPipeline
+	dev    *wgpu.Device
+	shader *wgpu.ShaderModule
+
+	// Format is only known once we're told what we're rendering to (the hardware cursor's format comes from the WM).
+
+	pipeline        *wgpu.RenderPipeline
+	pipeline_format wgpu.TextureFormat
 }
 
-func NewCursorRenderer(dev *wgpu.Device, format wgpu.TextureFormat) *CursorRenderer {
+func NewCursorRenderer(dev *wgpu.Device) *CursorRenderer {
 	src, err := os.ReadFile(CURSOR_SHADER_PATH)
 	if err != nil {
 		panic(err)
@@ -32,7 +37,22 @@ func NewCursorRenderer(dev *wgpu.Device, format wgpu.TextureFormat) *CursorRende
 		panic(err)
 	}
 
-	pipeline, err := dev.CreateRenderPipeline(&wgpu.RenderPipelineDescriptor{
+	return &CursorRenderer{
+		dev:    dev,
+		shader: shader,
+	}
+}
+
+func (r *CursorRenderer) get_pipeline(format wgpu.TextureFormat) *wgpu.RenderPipeline {
+	if r.pipeline != nil && r.pipeline_format == format {
+		return r.pipeline
+	}
+
+	if r.pipeline != nil {
+		r.pipeline.Release()
+	}
+
+	pipeline, err := r.dev.CreateRenderPipeline(&wgpu.RenderPipelineDescriptor{
 		Label: "Cursor",
 		Primitive: wgpu.PrimitiveState{
 			Topology:  wgpu.PrimitiveTopologyTriangleList,
@@ -40,11 +60,11 @@ func NewCursorRenderer(dev *wgpu.Device, format wgpu.TextureFormat) *CursorRende
 			CullMode:  wgpu.CullModeNone,
 		},
 		Vertex: wgpu.VertexState{
-			Module:     shader,
+			Module:     r.shader,
 			EntryPoint: "vert_main",
 		},
 		Fragment: &wgpu.FragmentState{
-			Module:     shader,
+			Module:     r.shader,
 			EntryPoint: "frag_main",
 			Targets: []wgpu.ColorTargetState{
 				{
@@ -62,13 +82,13 @@ func NewCursorRenderer(dev *wgpu.Device, format wgpu.TextureFormat) *CursorRende
 		panic(err)
 	}
 
-	return &CursorRenderer{
-		shader:   shader,
-		pipeline: pipeline,
-	}
+	r.pipeline = pipeline
+	r.pipeline_format = format
+
+	return pipeline
 }
 
-func (r *CursorRenderer) Encode(cmd_enc *wgpu.CommandEncoder, view *wgpu.TextureView) {
+func (r *CursorRenderer) Encode(cmd_enc *wgpu.CommandEncoder, view *wgpu.TextureView, format wgpu.TextureFormat) {
 	pass := cmd_enc.BeginRenderPass(&wgpu.RenderPassDescriptor{
 		Label: "Cursor",
 		ColorAttachments: []wgpu.RenderPassColorAttachment{
@@ -81,7 +101,7 @@ func (r *CursorRenderer) Encode(cmd_enc *wgpu.CommandEncoder, view *wgpu.Texture
 		},
 	})
 
-	pass.SetPipeline(r.pipeline)
+	pass.SetPipeline(r.get_pipeline(format))
 	pass.Draw(3, 1, 0, 0)
 
 	if err := pass.End(); err != nil {

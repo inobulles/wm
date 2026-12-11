@@ -22,7 +22,10 @@ func (s *State) mouse_motion(time uint32, is_abs bool, dx, dy, x, y, _, _ float6
 	// The software cursor is drawn as part of our UI, so moving it means we need a new frame.
 
 	s.cursor.UpdatePos()
-	s.wm.ScheduleFrame()
+
+	if !s.cursor.hw {
+		s.wm.ScheduleFrame()
+	}
 
 	s.op.motion(s, time, int32(s.cursor.x), int32(s.cursor.y))
 }

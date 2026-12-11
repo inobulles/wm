@@ -23,6 +23,7 @@ type State struct {
 	last_submission wgpu.SubmissionIndex
 	super_mod       aqua.WmMod
 	wp              *Wp
+	status          *Status
 	cursor          *Cursor
 	op              Op
 	x_res, y_res    uint32
@@ -107,6 +108,7 @@ func main() {
 
 	root := s.ui.GetRoot()
 	s.wp = init_wp(root)
+	s.status = init_status(root)
 
 	s.win_container = root.AddDiv("")
 	s.win_container.SetAttr("abs", true)

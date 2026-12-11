@@ -2,7 +2,7 @@
 
 This is the default window manager for AQUA.
 
-Super WIP, nothing is actually implemented currently!
+Super WIP, many missing features!
 
 ## Building
 
@@ -24,4 +24,13 @@ Simply:
 
 ```sh
 bob run
+```
+
+## Hardware cursors
+
+By default, the cursor is drawn on the hardware cursor plane if supported.
+To force a software cursor instead, set `WM_FORCE_SW_CURSOR`:
+
+```sh
+WM_FORCE_SW_CURSOR=1 bob run
 ```

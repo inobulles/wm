@@ -14,7 +14,7 @@ deps = [
 	Dep.local(aqua_dir + "/kos"),
 ]
 
-let bin = Go.build([])
+let bin = Go.build(["./src"])
 
 install = {
 	bin: "bin/wm",

@@ -26,6 +26,17 @@ Simply:
 bob run
 ```
 
+## Keyboard shortcuts
+
+Super is the Meta key when running natively, and the Alt key when nested in another compositor.
+
+| Shortcut                | Action                            |
+|-------------------------|-----------------------------------|
+| Super+T                 | Launch terminal emulator (kitty). |
+| Super+B                 | Launch browser (Firefox).         |
+| Super+Q                 | Close the focused window.         |
+| Ctrl+Shift+Super+Escape | Exit the WM.                      |
+
 ## Hardware cursors
 
 By default, the cursor is drawn on the hardware cursor plane if supported.

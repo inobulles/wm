@@ -28,7 +28,7 @@ func init_wp(root *aqua.UiElem) *Wp {
 		YRes: uint32(rgba.Bounds().Dy()),
 		Data: rgba.Pix,
 	})
-	
+
 	wp.SetAttr("corner_radius", float32(0))
 	wp.SetAttr("shadow", float32(0))
 

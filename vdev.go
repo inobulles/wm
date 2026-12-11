@@ -14,7 +14,10 @@ func find_vdev(kind string, iter *aqua.VdevIter) *aqua.VdevDescr {
 
 	for vdev := iter.Next(); vdev != nil; vdev = iter.Next() {
 		fmt.Printf("Found %s VDEV: %s (\"%s\", from \"%s\").\n", kind, vdev.Spec, vdev.Human, vdev.VdriverHuman)
-		found = vdev
+
+		if found == nil {
+			found = vdev
+		}
 	}
 
 	if found == nil {

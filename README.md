@@ -4,6 +4,8 @@ This is the default window manager for AQUA.
 
 Super WIP, many missing features!
 
+![Screenshot](eyecandy/screenshot.png)
+
 ## Building
 
 This requires [Bob the Builder](https://github.com/inobulles/bob):

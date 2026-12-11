@@ -37,6 +37,13 @@ Super is the Meta key when running natively, and the Alt key when nested in anot
 | Super+Q                 | Close the focused window.         |
 | Ctrl+Shift+Super+Escape | Exit the WM.                      |
 
+## Interacting with the WM
+
+Most window interactions are initiated when holding the Super key.
+To move a window, you hold the Super key, and click anywhere on a window to drag it somewhere else.
+Resizing works similarly, except you click near a corner or an edge of a window.
+Most operations can be cancelled by pressing ESC.
+
 ## Hardware cursors
 
 By default, the cursor is drawn on the hardware cursor plane if supported.

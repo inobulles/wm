@@ -126,6 +126,8 @@ func main() {
 	wm.RegisterRedrawCb(s.redraw)
 	wm.RegisterDestroyImageCb(s.image_destroy)
 	wm.RegisterMouseMotionCb(s.mouse_motion)
+	wm.RegisterMouseAxisCb(s.mouse_axis)
+	wm.RegisterGestureCb(s.gesture)
 	wm.RegisterKeyCb(s.key)
 
 	wm.Loop()

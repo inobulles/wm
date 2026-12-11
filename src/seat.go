@@ -18,6 +18,8 @@ import (
 type Op interface {
 	motion(s *State, time uint32, x, y int32)
 	button(s *State, time uint32, pressed bool, button uint32, mods aqua.WmMod)
+	axis(s *State, time uint32, source aqua.WmAxisSource, orientation aqua.WmAxisOrientation, direction aqua.WmAxisDirection, delta float64, delta_discrete int32)
+	gesture(s *State, time uint32, kind aqua.WmGestureKind, phase aqua.WmGesturePhase, fingers uint32, dx, dy, scale, rotation float64, cancelled bool)
 
 	// Returns true if the key event was consumed and mustn't be passed on to the focused window.
 	key(s *State, time uint32, pressed bool, keycode uint32, keysym uint32, mods aqua.WmMod) bool
@@ -36,6 +38,12 @@ func (OpBase) key(s *State, time uint32, pressed bool, keycode uint32, keysym ui
 	return false
 }
 
+func (OpBase) axis(s *State, time uint32, source aqua.WmAxisSource, orientation aqua.WmAxisOrientation, direction aqua.WmAxisDirection, delta float64, delta_discrete int32) {
+}
+
+func (OpBase) gesture(s *State, time uint32, kind aqua.WmGestureKind, phase aqua.WmGesturePhase, fingers uint32, dx, dy, scale, rotation float64, cancelled bool) {
+}
+
 func (OpBase) win_destroyed(s *State, internal aqua.WmWin)                {}
 func (OpBase) win_redrawn(s *State, internal aqua.WmWin, size_acked bool) {}
 
@@ -48,6 +56,18 @@ type OpDefault struct {
 func (op *OpDefault) motion(s *State, time uint32, x, y int32) {
 	if internal, dx, dy, ok := s.win_at(x, y); ok {
 		s.wm.WinNotifyMouseMotion(internal, time, uint32(dx), uint32(dy))
+	}
+}
+
+func (op *OpDefault) axis(s *State, time uint32, source aqua.WmAxisSource, orientation aqua.WmAxisOrientation, direction aqua.WmAxisDirection, delta float64, delta_discrete int32) {
+	if internal, _, _, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y)); ok {
+		s.wm.WinNotifyMouseAxis(internal, time, source, orientation, direction, delta, delta_discrete)
+	}
+}
+
+func (op *OpDefault) gesture(s *State, time uint32, kind aqua.WmGestureKind, phase aqua.WmGesturePhase, fingers uint32, dx, dy, scale, rotation float64, cancelled bool) {
+	if internal, _, _, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y)); ok {
+		s.wm.WinNotifyGesture(internal, time, kind, phase, fingers, dx, dy, scale, rotation, cancelled)
 	}
 }
 
@@ -144,6 +164,10 @@ func (op *OpWinPressed) button(s *State, time uint32, pressed bool, button uint3
 	if op.held <= 0 {
 		s.set_op(&OpDefault{})
 	}
+}
+
+func (op *OpWinPressed) axis(s *State, time uint32, source aqua.WmAxisSource, orientation aqua.WmAxisOrientation, direction aqua.WmAxisDirection, delta float64, delta_discrete int32) {
+	s.wm.WinNotifyMouseAxis(op.win, time, source, orientation, direction, delta, delta_discrete)
 }
 
 func (op *OpWinPressed) win_destroyed(s *State, internal aqua.WmWin) {

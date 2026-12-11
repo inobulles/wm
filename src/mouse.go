@@ -30,3 +30,11 @@ func (s *State) mouse_motion(time uint32, is_abs bool, dx, dy, x, y, _, _ float6
 func (s *State) mouse_button(time uint32, pressed bool, button uint32, mods aqua.WmMod) {
 	s.op.button(s, time, pressed, button, mods)
 }
+
+func (s *State) mouse_axis(time uint32, source aqua.WmAxisSource, orientation aqua.WmAxisOrientation, direction aqua.WmAxisDirection, delta float64, delta_discrete int32, _ aqua.WmMod) {
+	s.op.axis(s, time, source, orientation, direction, delta, delta_discrete)
+}
+
+func (s *State) gesture(time uint32, kind aqua.WmGestureKind, phase aqua.WmGesturePhase, fingers uint32, dx, dy, scale, rotation float64, cancelled bool, _ aqua.WmMod) {
+	s.op.gesture(s, time, kind, phase, fingers, dx, dy, scale, rotation, cancelled)
+}

@@ -29,9 +29,19 @@ func (s *State) set_op(op Op) {
 	s.op = op
 }
 
+type OpBase struct{}
+
+func (OpBase) key(s *State, time uint32, pressed bool, keycode uint32, keysym uint32, mods aqua.WmMod) bool {
+	return false
+}
+
+func (OpBase) win_destroyed(s *State, internal aqua.WmWin) {}
+
 // Default op: just hovering over things.
 
-type OpDefault struct{}
+type OpDefault struct {
+	OpBase
+}
 
 func (op *OpDefault) motion(s *State, time uint32, x, y int32) {
 	if internal, dx, dy, ok := s.win_at(x, y); ok {
@@ -86,16 +96,12 @@ func (op *OpDefault) button(s *State, time uint32, pressed bool, button uint32, 
 	s.set_op(&OpWinPressed{win: clicked, held: 1})
 }
 
-func (op *OpDefault) key(s *State, time uint32, pressed bool, keycode uint32, keysym uint32, mods aqua.WmMod) bool {
-	return false
-}
-
-func (op *OpDefault) win_destroyed(s *State, internal aqua.WmWin) {}
-
 // Window pressed op.
 // While any button is held after clicking on a window, all pointer events go to that window, even if the cursor leaves it (e.g. when selecting text past its edge).
 
 type OpWinPressed struct {
+	OpBase
+
 	win  aqua.WmWin
 	held int
 }
@@ -127,10 +133,6 @@ func (op *OpWinPressed) button(s *State, time uint32, pressed bool, button uint3
 	}
 }
 
-func (op *OpWinPressed) key(s *State, time uint32, pressed bool, keycode uint32, keysym uint32, mods aqua.WmMod) bool {
-	return false
-}
-
 func (op *OpWinPressed) win_destroyed(s *State, internal aqua.WmWin) {
 	if internal == op.win {
 		s.set_op(&OpDefault{})
@@ -140,6 +142,8 @@ func (op *OpWinPressed) win_destroyed(s *State, internal aqua.WmWin) {
 // Move op: dragging a window around.
 
 type OpMove struct {
+	OpBase
+
 	win         aqua.WmWin
 	grab_button uint32
 

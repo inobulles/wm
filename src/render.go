@@ -44,6 +44,7 @@ func (s *State) redraw(raw_vk_image unsafe.Pointer, x_res, y_res uint32) {
 
 	s.update_win_visibility()
 	s.status.update()
+	s.cursor.Render(cmd_enc)
 
 	// The UI tells us if it needs another frame (e.g. because it's still animating).
 

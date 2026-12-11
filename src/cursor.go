@@ -5,18 +5,47 @@ package main
 
 import (
 	"obiw.ac/aqua"
+	"obiw.ac/aqua/wgpu"
 )
 
 const CURSOR_SIZE = 96
 
 type Cursor struct {
+	renderer *CursorRenderer
+
 	sw_cursor *aqua.UiElem
+	sw_tex    *wgpu.Texture
+	sw_view   *wgpu.TextureView
+
+	dirty bool
 
 	x, y float64
 }
 
 func (s *State) NewCursor(root *aqua.UiElem) *Cursor {
 	// TODO Just creating software cursor for the time being.
+
+	sw_tex, err := s.dev.CreateTexture(&wgpu.TextureDescriptor{
+		Label: "Software cursor",
+		Size: wgpu.Extent3D{
+			Width:              CURSOR_SIZE,
+			Height:             CURSOR_SIZE,
+			DepthOrArrayLayers: 1,
+		},
+		MipLevelCount: 1,
+		SampleCount:   1,
+		Dimension:     wgpu.TextureDimension2D,
+		Format:        s.format,
+		Usage:         wgpu.TextureUsageRenderAttachment | wgpu.TextureUsageTextureBinding,
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	sw_view, err := sw_tex.CreateView(nil)
+	if err != nil {
+		panic(err)
+	}
 
 	sw_cursor := root.AddDiv("")
 
@@ -27,12 +56,7 @@ func (s *State) NewCursor(root *aqua.UiElem) *Cursor {
 	sw_cursor.SetAttr("min_h", aqua.UiDim{}.Pixels(CURSOR_SIZE))
 
 	sw_cursor.SetAttr("corner_radius", float32(0))
-	sw_cursor.SetAttr("shadow", float32(0))
-
-	sw_cursor.SetAttr("bg.r", float32(1.0))
-	sw_cursor.SetAttr("bg.g", float32(0.0))
-	sw_cursor.SetAttr("bg.b", float32(1.0))
-	sw_cursor.SetAttr("bg.a", float32(127.0/255))
+	sw_cursor.SetAttr("bg.wgpu_tex_view", sw_view.ToRaw())
 
 	// Anchor is equivalent to the hotspot of the cursor.
 
@@ -45,10 +69,23 @@ func (s *State) NewCursor(root *aqua.UiElem) *Cursor {
 	sw_cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(0.5))
 
 	return &Cursor{
+		renderer:  NewCursorRenderer(),
 		sw_cursor: sw_cursor,
+		sw_tex:    sw_tex,
+		sw_view:   sw_view,
+		dirty:     true,
 		x:         float64(s.x_res / 2),
 		y:         float64(s.y_res / 2),
 	}
+}
+
+func (c *Cursor) Render(cmd_enc *wgpu.CommandEncoder) {
+	if !c.dirty {
+		return
+	}
+
+	c.renderer.Encode(cmd_enc, c.sw_view)
+	c.dirty = false
 }
 
 func (c *Cursor) UpdatePos() {

@@ -5,6 +5,10 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -21,6 +25,8 @@ type Status struct {
 	div  *aqua.UiElem
 	text *aqua.UiElem
 	str  string
+
+	temp atomic.Pointer[string]
 }
 
 func init_status(root *aqua.UiElem) *Status {
@@ -44,7 +50,10 @@ func init_status(root *aqua.UiElem) *Status {
 		Data: status_bar_tint[:],
 	})
 
-	return &Status{div: div}
+	s := &Status{div: div}
+	go s.poll_temp()
+
+	return s
 }
 
 // TODO This is only called when a frame is drawn, so the time freezes while the WM is idle, which is handy for seeing when it updates.
@@ -104,6 +113,39 @@ func get_bat_str() string {
 	return fmt.Sprintf("%d%% (%s)", life, state_str)
 }
 
+func get_temp_str() string {
+	client := http.Client{Timeout: 10 * time.Second}
+
+	// wttr.in works out the location from our IP.
+
+	resp, err := client.Get("https://wttr.in/?format=%t")
+	if err != nil {
+		return "no network"
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		return "no network"
+	}
+
+	return strings.TrimSpace(string(body))
+}
+
+func (s *Status) poll_temp() {
+	for {
+		temp := get_temp_str()
+		s.temp.Store(&temp)
+		time.Sleep(10 * time.Minute)
+	}
+}
+
 func (s *Status) get_str() string {
-	return time.Now().Format("15:04:05 - 2 Jan 2006") + " - " + get_bat_str()
+	str := time.Now().Format("15:04:05 - 2 Jan 2006") + " - " + get_bat_str()
+
+	if temp := s.temp.Load(); temp != nil {
+		str += " - " + *temp
+	}
+
+	return str
 }

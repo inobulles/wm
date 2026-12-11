@@ -29,8 +29,8 @@ type Win struct {
 	// Whether the window has been given its initial position yet.
 	mapped bool
 
-	// Whether changes to the position and size of the window and its surfaces are animated (see State.set_win_anim).
-	anim bool
+	resize_edges Edges
+	anim   bool
 }
 
 func (s *State) new_win(internal aqua.WmWin, app_id string) {
@@ -71,8 +71,19 @@ func (s *State) destroy_win(internal aqua.WmWin) {
 	s.rem_from_win_order(internal)
 }
 
-func (s *State) redraw_win(internal aqua.WmWin, x_res, y_res uint32, wm_surfs []aqua.WmSurf) {
+func (s *State) redraw_win(internal aqua.WmWin, x_res, y_res uint32, size_acked bool, wm_surfs []aqua.WmSurf) {
 	win := s.wins[internal]
+
+	if win.mapped {
+		if win.resize_edges&EDGE_LEFT != 0 {
+			win.x += int32(win.width) - int32(x_res)
+		}
+
+		if win.resize_edges&EDGE_TOP != 0 {
+			win.y += int32(win.height) - int32(y_res)
+		}
+	}
+
 	win.width, win.height = x_res, y_res
 
 	// We only know the window's size once we get its first frame, so that's when we can centre it.
@@ -86,6 +97,8 @@ func (s *State) redraw_win(internal aqua.WmWin, x_res, y_res uint32, wm_surfs []
 
 	s.update_surfs(win, wm_surfs)
 	s.map_win(win)
+
+	s.op.win_redrawn(s, internal, size_acked)
 }
 
 func (s *State) map_win(win *Win) {

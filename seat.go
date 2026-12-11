@@ -23,6 +23,7 @@ type Op interface {
 	key(s *State, time uint32, pressed bool, keycode uint32, keysym uint32, mods aqua.WmMod) bool
 
 	win_destroyed(s *State, internal aqua.WmWin)
+	win_redrawn(s *State, internal aqua.WmWin, size_acked bool)
 }
 
 func (s *State) set_op(op Op) {
@@ -35,7 +36,8 @@ func (OpBase) key(s *State, time uint32, pressed bool, keycode uint32, keysym ui
 	return false
 }
 
-func (OpBase) win_destroyed(s *State, internal aqua.WmWin) {}
+func (OpBase) win_destroyed(s *State, internal aqua.WmWin)                {}
+func (OpBase) win_redrawn(s *State, internal aqua.WmWin, size_acked bool) {}
 
 // Default op: just hovering over things.
 
@@ -57,13 +59,24 @@ func (op *OpDefault) button(s *State, time uint32, pressed bool, button uint32, 
 		return
 	}
 
-	// Clicked dans le vide.
-	// Maybe we could have some kind of "pulse" animation as feedback to the user here?
-	// Or a "stretchy" ripple on the wallpaper!
+	// Check if we clicked a resize handle.
 
-	clicked, _, _, ok := s.win_at(int32(s.cursor.x), int32(s.cursor.y))
+	x, y := int32(s.cursor.x), int32(s.cursor.y)
+
+	if internal, edges := s.resize_target_at(x, y, mods); edges != 0 {
+		s.raise_win(internal)
+		s.start_resize(internal, edges, button)
+
+		return
+	}
+
+	clicked, _, _, ok := s.win_at(x, y)
 
 	if !ok {
+		// Clicked dans le vide.
+		// Maybe we could have some kind of "pulse" animation as feedback to the user here?
+		// Or a "stretchy" ripple on the wallpaper!
+
 		return
 	}
 
@@ -81,8 +94,8 @@ func (op *OpDefault) button(s *State, time uint32, pressed bool, button uint32, 
 		s.set_op(&OpMove{
 			win:         clicked,
 			grab_button: button,
-			grab_x:      int32(s.cursor.x) - win.x,
-			grab_y:      int32(s.cursor.y) - win.y,
+			grab_x:      x - win.x,
+			grab_y:      y - win.y,
 			orig_x:      win.x,
 			orig_y:      win.y,
 		})

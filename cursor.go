@@ -47,6 +47,14 @@ func (s *State) NewCursor(root *aqua.UiElem) *Cursor {
 }
 
 func (c *Cursor) UpdatePos() {
-	c.sw_cursor.SetAttr("abs.x", aqua.UiDim{}.Pixels(int32(c.x)))
-	c.sw_cursor.SetAttr("abs.y", aqua.UiDim{}.Pixels(int32(c.y)))
+	c.ShowAt(c.x, c.y)
+}
+
+func (c *Cursor) SetAnim(anim bool) {
+	c.sw_cursor.SetAttr("display_rect.anim", anim)
+}
+
+func (c *Cursor) ShowAt(x, y float64) {
+	c.sw_cursor.SetAttr("abs.x", aqua.UiDim{}.Pixels(int32(x)))
+	c.sw_cursor.SetAttr("abs.y", aqua.UiDim{}.Pixels(int32(y)))
 }

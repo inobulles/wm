@@ -30,7 +30,8 @@ type Win struct {
 	mapped bool
 
 	resize_edges Edges
-	anim   bool
+	anim         bool
+	hidden       bool
 }
 
 func (s *State) new_win(internal aqua.WmWin, app_id string) {

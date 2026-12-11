@@ -42,6 +42,8 @@ func (s *State) redraw(raw_vk_image unsafe.Pointer, x_res, y_res uint32) {
 	}
 	defer cmd_enc.Release()
 
+	s.update_win_visibility()
+
 	// The UI tells us if it needs another frame (e.g. because it's still animating).
 
 	if cmd_enc.UiRender(s.ui, img.tex, s.x_res, s.y_res)&aqua.UI_RENDER_FLAG_NEEDS_FRAME != 0 {

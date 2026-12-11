@@ -52,3 +52,18 @@ To force a software cursor instead, set `WM_FORCE_SW_CURSOR`:
 ```sh
 WM_FORCE_SW_CURSOR=1 bob run
 ```
+
+## Getting transparency in Firefox
+
+Move <https://github.com/QNetITQ/WaveFox>'s chrome directory files into your Firefox' chrome directory.
+Go to <about:config> and set `browser.tabs.allow_transparent_browser`, and `WaveFox.VerticalTabs.OS.SystemTheme` to `true`.
+If you wanna change the tint, change `#main-window`'s background colour in `modules/vertical_tabs/wavefox_main_window_and_subobjects.css`.
+If you'd like the new tab page to be transparent too, add the following at the end of your `userChrome.css`:
+
+```css
+:root {
+	--tabpanel-background-color: transparent !important;
+}
+```
+
+It is fucking insane this is so difficult on Firefox.

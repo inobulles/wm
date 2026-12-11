@@ -69,7 +69,7 @@ func (s *State) NewCursor(root *aqua.UiElem) *Cursor {
 	sw_cursor.SetAttr("abs.y", aqua.UiDim{}.ParentFrac(0.5))
 
 	return &Cursor{
-		renderer:  NewCursorRenderer(),
+		renderer:  NewCursorRenderer(s.dev, s.format),
 		sw_cursor: sw_cursor,
 		sw_tex:    sw_tex,
 		sw_view:   sw_view,

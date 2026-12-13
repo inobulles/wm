@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 const STATUS_BAR_Y = 10

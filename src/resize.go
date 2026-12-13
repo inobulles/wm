@@ -11,7 +11,7 @@ import "C"
 import (
 	"slices"
 
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 const MIN_WIN_SIZE = 200

@@ -9,7 +9,7 @@ import (
 	"image/draw"
 	"os"
 
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 const WP_PATH = "wp.jpg"

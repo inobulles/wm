@@ -6,7 +6,7 @@ package main
 import (
 	"fmt"
 
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 func find_vdev(kind string, iter *aqua.VdevIter) *aqua.VdevDescr {

@@ -11,7 +11,7 @@ import "C"
 import (
 	"os"
 
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 func (s *State) get_super_mod() {

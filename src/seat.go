@@ -9,7 +9,7 @@ package main
 import "C"
 
 import (
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 // An op is the mode the seat is currently in (hovering, dragging a window, etc.) (idea comes from Sway).

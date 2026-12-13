@@ -6,8 +6,8 @@ package main
 import (
 	"unsafe"
 
-	"obiw.ac/aqua"
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 func (s *State) redraw(raw_vk_image unsafe.Pointer, x_res, y_res uint32) {

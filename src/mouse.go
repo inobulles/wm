@@ -4,7 +4,7 @@
 package main
 
 import (
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 func (s *State) mouse_motion(time uint32, is_abs bool, dx, dy, x, y, _, _ float64, mods aqua.WmMod) {

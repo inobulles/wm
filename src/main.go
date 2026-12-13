@@ -10,8 +10,8 @@ import (
 	"runtime"
 	"unsafe"
 
-	"obiw.ac/aqua"
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 type State struct {

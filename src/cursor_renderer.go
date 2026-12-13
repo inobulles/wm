@@ -6,7 +6,7 @@ package main
 import (
 	_ "embed"
 
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
 )
 
 //go:embed shaders/cursor.wgsl

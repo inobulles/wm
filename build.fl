@@ -4,14 +4,15 @@
 import bob
 import bob.go
 
-let aqua_dir = "/home/obiwac/aqua/aqua"
+let aqua_url = "https://github.com/inobulles/aqua"
+let aqua_ref = "feature/wm-release"
 
 deps = [
-	Dep.local(aqua_dir + "/lib/bindings/go"),
-	Dep.local(aqua_dir + "/vdev/ui"),
-	Dep.local(aqua_dir + "/vdev/wm"),
-	Dep.local(aqua_dir + "/vdev/wgpu"),
-	Dep.local(aqua_dir + "/kos"),
+	Dep.git(aqua_url, aqua_ref).cd("lib/bindings/go"),
+	Dep.git(aqua_url, aqua_ref).cd("vdev/ui"),
+	Dep.git(aqua_url, aqua_ref).cd("vdev/wm"),
+	Dep.git(aqua_url, aqua_ref).cd("vdev/wgpu"),
+	Dep.git(aqua_url, aqua_ref).cd("kos"),
 ]
 
 let bin = Go.build(["./src"])

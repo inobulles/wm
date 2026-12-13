@@ -4,12 +4,13 @@
 package main
 
 import (
-	"os"
+	_ "embed"
 
 	"obiw.ac/aqua/wgpu"
 )
 
-const CURSOR_SHADER_PATH = "shaders/cursor.wgsl"
+//go:embed shaders/cursor.wgsl
+var cursor_shader_src string
 
 type CursorRenderer struct {
 	dev    *wgpu.Device
@@ -22,15 +23,10 @@ type CursorRenderer struct {
 }
 
 func NewCursorRenderer(dev *wgpu.Device) *CursorRenderer {
-	src, err := os.ReadFile(CURSOR_SHADER_PATH)
-	if err != nil {
-		panic(err)
-	}
-
 	shader, err := dev.CreateShaderModule(&wgpu.ShaderModuleDescriptor{
 		Label: "Cursor",
 		WGSLSource: &wgpu.ShaderSourceWGSL{
-			Code: string(src),
+			Code: cursor_shader_src,
 		},
 	})
 	if err != nil {

@@ -30,7 +30,7 @@ cp -P "$PREFIX"/lib/*.so* "$STAGING/lib"
 cp -R "$PREFIX/lib/vdriver" "$STAGING/lib"
 find "$STAGING/bin" "$STAGING/lib" -type f -exec strip {} +
 
-cp -R shaders wp.jpg "$STAGING"
+cp wp.jpg "$STAGING"
 
 tar -cJf "$STAGING.tar.xz" -C "$STAGING" .
 HASH=$(sha256sum "$STAGING.tar.xz" 2>/dev/null || sha256 -q "$STAGING.tar.xz")

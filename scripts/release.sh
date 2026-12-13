@@ -50,6 +50,7 @@ if [ ! -d "\$DIR" ]; then
 fi
 
 cd "\$DIR"
+export AQUA_ASSETS_PATH=\$DIR/share/aqua
 LD_LIBRARY_PATH=\$DIR/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} exec "\$DIR/bin/wm" "\$@"
 __PAYLOAD__
 EOF

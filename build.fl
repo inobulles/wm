@@ -1,5 +1,5 @@
 # This Source Form is subject to the terms of the AQUA Software License, v. 1.0.
-# Copyright (c) 2025 Aymeric Wibo
+# Copyright (c) 2025-2026 Aymeric Wibo
 
 import bob
 import bob.go
@@ -20,4 +20,9 @@ install = {
 	bin: "bin/wm",
 }
 
-run = ["wm"]
+# TODO This is a hack!
+# The UI VDEV loads its fonts from $AQUA_ASSETS_PATH, which must point to where the assets repo was installed.
+# Bob has no way of setting environment variables for 'bob run' for the time being, so we wrap the WM in a shell and base ourselves off of $BOB_PREFIX instead.
+# Bob should get a proper way of declaring a run environment, ideally one that dependencies can contribute to (so this lives in vdev/ui instead of every AQUA app).
+
+run = ["sh", "-c", "AQUA_ASSETS_PATH=$BOB_PREFIX/share/aqua exec wm \"$@\"", "wm"]

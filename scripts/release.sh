@@ -24,10 +24,11 @@ fi
 STAGING=$(mktemp -d)
 trap 'rm -rf "$STAGING"' EXIT
 
-mkdir -p "$STAGING/bin" "$STAGING/lib"
+mkdir -p "$STAGING/bin" "$STAGING/lib" "$STAGING/share"
 cp "$PREFIX/bin/wm" "$STAGING/bin"
 cp -P "$PREFIX"/lib/*.so* "$STAGING/lib"
 cp -R "$PREFIX/lib/vdriver" "$STAGING/lib"
+cp -R "$PREFIX/share/aqua" "$STAGING/share"
 find "$STAGING/bin" "$STAGING/lib" -type f -exec strip {} +
 
 cp wp.jpg "$STAGING"

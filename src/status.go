@@ -4,12 +4,10 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	aqua "github.com/inobulles/aqua/lib/bindings/go"
@@ -84,35 +82,6 @@ func (s *Status) update() {
 	s.text.SetAttr("abs.y", aqua.UiDim{}.Pixels(STATUS_BAR_Y+STATUS_BAR_HEIGHT/2))
 }
 
-// sys/dev/acpica/acpiio.h
-
-const (
-	ACPI_BATT_STAT_DISCHARG = 1 << 0
-	ACPI_BATT_STAT_CHARGING = 1 << 1
-)
-
-func get_bat_str() string {
-	life, err := syscall.SysctlUint32("hw.acpi.battery.life")
-	if err != nil {
-		return "No battery"
-	}
-
-	state, err := syscall.SysctlUint32("hw.acpi.battery.state")
-	if err != nil {
-		return "No battery"
-	}
-
-	state_str := "not charging"
-
-	if state&ACPI_BATT_STAT_CHARGING != 0 {
-		state_str = "charging"
-	} else if state&ACPI_BATT_STAT_DISCHARG != 0 {
-		state_str = "discharging"
-	}
-
-	return fmt.Sprintf("%d%% (%s)", life, state_str)
-}
-
 func get_temp_str() string {
 	client := http.Client{Timeout: 10 * time.Second}
 
@@ -141,7 +110,11 @@ func (s *Status) poll_temp() {
 }
 
 func (s *Status) get_str() string {
-	str := time.Now().Format("15:04:05 • 2 Jan 2006") + " • " + get_bat_str()
+	str := time.Now().Format("15:04:05 • 2 Jan 2006")
+
+	if bat := get_bat_str(); bat != "" {
+		str += " • " + bat
+	}
 
 	if temp := s.temp.Load(); temp != nil {
 		str += " • " + *temp

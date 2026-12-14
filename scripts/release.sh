@@ -9,17 +9,12 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-PLATFORM=amd64-FreeBSD
+PLATFORM=$(uname -m)-$(uname -s)
 PREFIX=.bob/$PLATFORM/prefix
 VERSION=v4.0.0
 OUT=${1:-wm-$VERSION-$PLATFORM.bpk}
 
 bob build
-
-if [ $PLATFORM != "$(basename $(ls .bob))" ]; then
-	echo "Doesn't support this platform yet."
-	exit 1
-fi
 
 STAGING=$(mktemp -d)
 trap 'rm -rf "$STAGING"' EXIT

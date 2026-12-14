@@ -28,6 +28,10 @@ jobs:
             bison libffi-dev libexpat1-dev libxml2-dev \
             xz-utils
       - name: Build release
+        # XXX GNU ld doesn't look in -L paths for the dependencies of shared libraries we link against, but it does look in LD_LIBRARY_PATH.
+        # Remove this once Bob passes -rpath-link itself (inshallah in v0.2.30).
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/.bob/x86_64-Linux/prefix/lib
         run: |
           sh scripts/release.sh
       - uses: actions/upload-artifact@v4

@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 PLATFORM=amd64-FreeBSD
 PREFIX=.bob/$PLATFORM/prefix
-VERSION=4.0.0
+VERSION=v4.0.0
 OUT=${1:-wm-$VERSION-$PLATFORM.bpk}
 
 bob build

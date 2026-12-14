@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"unsafe"
 )
 
@@ -20,7 +21,17 @@ func launch(app string) {
 	defer C.free(unsafe.Pointer(name))
 
 	cmd := exec.Command(app)
-	cmd.Env = append(os.Environ(), "WAYLAND_DISPLAY="+C.GoString(C.getenv(name)))
+
+	// Don't leak our own LD_LIBRARY_PATH (set by 'bob run' or the release stub) to clients.
+	// Notably, KOS derives its VDRIVER search path from it, so nested AQUA apps would load our VDRIVERs instead of their own.
+
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "LD_LIBRARY_PATH=") {
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+
+	cmd.Env = append(cmd.Env, "WAYLAND_DISPLAY="+C.GoString(C.getenv(name)))
 
 	// Firefox hardcodes CSD on Wayland and ignores both xdg-decoration and the KDE server decoration protocol, so we have to tell it through its own override that we draw decorations.
 

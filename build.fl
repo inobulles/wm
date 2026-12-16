@@ -5,7 +5,7 @@ import bob
 import bob.go
 
 let aqua_url = "https://github.com/inobulles/aqua"
-let aqua_ref = "feature/wm-release"
+let aqua_ref = "v4.0.0"
 
 deps = [
 	Dep.git(aqua_url, aqua_ref).cd("lib/bindings/go"),

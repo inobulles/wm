@@ -24,6 +24,18 @@ Simply:
 bob run
 ```
 
+## Releases
+
+`scripts/release.sh` builds a self-extracting release (`wm-<version>-<platform>.bpk`), which bundles the WM and all the AQUA components it needs on FreeBSD.
+It still requires AQUA's runtime dependencies to be installed:
+
+```sh
+pkg install \
+	libinput libudev-devd seatd \
+	vulkan-loader mesa-libs mesa-dri \
+	wayland libdrm libxkbcommon pixman libdisplay-info libliftoff
+```
+
 ## Keyboard shortcuts
 
 Super is the Meta key when running natively, and the Alt key when nested in another compositor.

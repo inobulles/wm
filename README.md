@@ -16,9 +16,6 @@ bob build
 
 Check the [dependencies section of the AQUA README](https://github.com/inobulles/aqua/tree/v4.0.0#dependencies) for which packages are needed on FreeBSD.
 
-Note that, at the moment, all paths are hardcoded to my local paths.
-In the future, these will point to the respective directories in the [AQUA monorepo](https://github.com/inobulles/aqua).
-
 ## Running
 
 Simply:

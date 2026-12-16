@@ -1,6 +1,9 @@
 name: Build release
 
-on: [push, workflow_dispatch]
+# XXX Not run on push for now, as the Linux build doesn't link yet (libaqua.so ends up missing libvdriver_loader.so symbols).
+# Can still be triggered manually from the Actions tab.
+
+on: [workflow_dispatch]
 
 jobs:
   release:

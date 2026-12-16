@@ -14,8 +14,7 @@ This requires [Bob the Builder](https://github.com/inobulles/bob):
 bob build
 ```
 
-Building the `wgpu-native` dependency also requires a recent Rust toolchain (Cargo 1.78 or newer).
-Distro packages are often too old (e.g. Ubuntu 24.04 ships Cargo 1.75), so you may need to install it with [rustup](https://rustup.rs) instead.
+Check the [dependencies section of the AQUA README](https://github.com/inobulles/aqua/tree/v4.0.0#dependencies) for which packages are needed on FreeBSD.
 
 Note that, at the moment, all paths are hardcoded to my local paths.
 In the future, these will point to the respective directories in the [AQUA monorepo](https://github.com/inobulles/aqua).

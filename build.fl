@@ -4,16 +4,25 @@
 import bob
 import bob.go
 
-let aqua_url = "https://github.com/inobulles/aqua"
-let aqua_ref = "v4.0.0"
-
-deps = [
-	Dep.git(aqua_url, aqua_ref).cd("lib/bindings/go"),
-	Dep.git(aqua_url, aqua_ref).cd("vdev/ui"),
-	Dep.git(aqua_url, aqua_ref).cd("vdev/wm"),
-	Dep.git(aqua_url, aqua_ref).cd("vdev/wgpu"),
-	Dep.git(aqua_url, aqua_ref).cd("kos"),
+let local = false
+let components = [
+	"kos",
+	"vdev/ui",
+	"vdev/wm",
+	"vdev/wgpu",
+	"lib/bindings/go",
 ]
+
+if local {
+	let aqua_dir = "/home/obiwac/aqua/aqua"
+
+	deps = components.map(|path| Dep.local(aqua_dir + "/" + path))
+} else {
+	let aqua_url = "https://github.com/inobulles/aqua"
+	let aqua_ref = "v4.0.0"
+
+	deps = components.map(Dep.git(aqua_url, aqua_ref).cd)
+}
 
 let bin = Go.build(["./src"])
 

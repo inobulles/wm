@@ -31,9 +31,9 @@ It still requires AQUA's runtime dependencies to be installed:
 
 ```sh
 pkg install \
-	libinput libudev-devd seatd \
-	vulkan-loader mesa-libs mesa-dri \
-	wayland libdrm libxkbcommon pixman libdisplay-info libliftoff
+	wayland seatd \
+	vulkan-loader mesa-libs mesa-dri libdrm \
+	libinput libxkbcommon libliftoff pixman
 ```
 
 ## Keyboard shortcuts

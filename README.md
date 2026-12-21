@@ -34,6 +34,8 @@ pkg install \
 	wayland seatd \
 	vulkan-loader mesa-libs mesa-dri libdrm \
 	libinput libxkbcommon libliftoff pixman
+sysrc seatd_enable=YES
+service seatd start
 ```
 
 ## Keyboard shortcuts

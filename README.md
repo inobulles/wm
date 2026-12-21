@@ -38,6 +38,12 @@ sysrc seatd_enable=YES
 service seatd start
 ```
 
+You can then simply run the release with:
+
+```sh
+./wm-v4.0.0-amd64-FreeBSD.bpk
+```
+
 ## Keyboard shortcuts
 
 Super is the Meta key when running natively, and the Alt key when nested in another compositor.
